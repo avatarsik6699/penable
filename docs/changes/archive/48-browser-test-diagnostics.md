@@ -2,7 +2,7 @@
 
 ## Change Metadata
 
-Branch `feature/48-browser-test-diagnostics`. Status: active.
+Branch `feature/48-browser-test-diagnostics`. Status: shipped locally.
 
 ## Goal
 
@@ -21,11 +21,11 @@ Production source and existing deployment behavior are outside the change.
 
 ## Contracts
 
-See [SPEC](../SPEC.md) §7.2 and §8 and the [frontend test ownership rules](../FRONTEND.md).
+See [SPEC](../../SPEC.md) §7.2 and §8 and the [frontend test ownership rules](../../FRONTEND.md).
 
 ## Gate Checks
 
-Use [STACK](../STACK.md). In an isolated Chromium run, introduce an unnamed button
+Use [STACK](../../STACK.md). In an isolated Chromium run, introduce an unnamed button
 and verify that axe rejects it and Playwright writes the three artifact types.
 Remove the temporary change and rerun both theme cases. Verify the workflow's
 artifact inputs against those outputs.
@@ -33,6 +33,15 @@ artifact inputs against those outputs.
 ## Architect Review Notes
 
 - [x] No architect review issues recorded.
+
+## Verification
+
+The local Full Gate passed with 946 unit tests and 166 browser tests, including both
+axe cases in Chromium. The dependency audit, secrets scan, build, Pages build, lint,
+format, type check and documentation check passed. TypeScript LSP reported zero diagnostics
+for the two changed TypeScript files. The independent review found no outstanding issues.
+Playwriter confirmed dark theme, focus inside the import dialog and dismissal with Escape
+on an isolated local Pages preview.
 
 ## Implementation Notes
 
