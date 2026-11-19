@@ -19,6 +19,7 @@
 | Package manager | npm, package-lock.json |
 | Lint / format | Oxlint, TypeScript AST architecture policies/self-tests; Prettier3.9.6 / EditorConfig |
 | Browser regression | Playwright1.62.1 Chromium + bounded mobile WebKit, domain fixtures + Page Objects, isolated contexts |
+| Automated accessibility | axe via `@axe-core/playwright` in the Chromium E2E suite |
 | Unit tests | Vitest, node environment; src/**/*.test.ts |
 | Infra | Loopback Vite in WSL, ordinary Windows Chrome; public HTTPS static hosting |
 | CI / hosting | GitHub Actions; avatarsik6699/penable; https://avatarsik6699.github.io/penable/ |
@@ -76,7 +77,7 @@ A focused build is appropriate when establishing/changing build configuration.
 | SAST | npm run lint | Correctness-focused static analysis; not a dedicated security audit |
 | Secrets scan | npm run scan:secrets | Gitleaks default rules; excludes only generated deps/build, Git internals and local artifacts; scans untracked files too |
 | Dependency audit | npm run audit:deps | npm audit, moderate and above fail; includes development dependencies |
-| Accessibility audit | n/a — formal automated audit deferred | Manual labels, focus, keyboard, contrast and responsive inspection required in Smoke |
+| Accessibility | Chromium E2E suite and manual Smoke | Axe checks serious and critical violations in the toolbar and import dialog in light and dark themes. Smoke checks labels, focus, keyboard, contrast and responsive behavior |
 | Performance regression | Owned-browser PerformanceObserver + active change fixtures | Change09 checks ordinary selection/move for attributable >=50ms Long Tasks and heavy-job responsiveness/cancellation; actual pen latency remains hardware acceptance |
 
 ## Release Gate
@@ -99,6 +100,10 @@ The installed gh run list lacks --branch; match JSON headSha to the pushed commi
 Actions use pinned official commit SHAs; build has contents:read, deploy alone has pages/id-token write.
 CI runs lint/format/typecheck/unit/audit/build:pages, installs Chromium and runs E2E on that same dist artifact before upload. Secrets scanning remains mandatory locally in Full
 and Release Gates. No custom domain, cloud database, analytics or automatic note migration.
+
+If the browser test step fails in GitHub Actions, download the `playwright-failures-*` artifact
+from that run. It contains the Playwright JSON report and any captured failure screenshots and
+traces. Open a downloaded trace with `npx playwright show-trace <path-to-trace.zip>`.
 
 ## Required Tooling
 

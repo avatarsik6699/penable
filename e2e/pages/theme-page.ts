@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import type { StoragePage } from "./storage-page";
@@ -73,6 +74,50 @@ export class ThemePage {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
         ),
     );
+  }
+
+  async expectAccessibleEditor(theme: Theme) {
+    await this.open();
+    await this.choose(theme, theme);
+
+    await expect(
+      this.page.getByRole("group", { name: "Инструменты доски", exact: true }),
+    ).toBeVisible();
+
+    await this.expectNoBlockingViolations(
+      "[data-editor-dock]",
+      `${theme} toolbar`,
+    );
+
+    await this.storage.beginImport();
+
+    await expect(
+      this.page.getByRole("dialog", { name: "Импорт доски", exact: true }),
+    ).toBeVisible();
+
+    await this.expectNoBlockingViolations(
+      "dialog[open]",
+      `${theme} import dialog`,
+    );
+  }
+
+  private async expectNoBlockingViolations(selector: string, surface: string) {
+    await expect(this.page.locator(selector)).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page: this.page })
+      .include(selector)
+      .analyze();
+
+    const blocking = violations
+      .filter(({ impact }) => impact === "serious" || impact === "critical")
+      .map(({ id, help, impact, nodes }) => ({
+        id,
+        help,
+        impact,
+        targets: nodes.map(({ target }) => target),
+      }));
+
+    expect(blocking, `Accessibility violations in ${surface}`).toEqual([]);
   }
 
   private async raster(testId = "board-completed") {
