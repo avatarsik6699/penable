@@ -7,7 +7,7 @@
 | Change | `50` |
 | Slug | `codec-and-engine-hotpaths` |
 | Title | Codec, base64 and engine hot-path optimizations |
-| Status | `active` |
+| Status | `archived` |
 | Branch | `feature/50-codec-and-engine-hotpaths` |
 
 ---
@@ -64,13 +64,13 @@ src/widgets/board-workspace/components/writing-surface/native/rendering/renderer
 
 ## Contracts
 
-See [SPEC.md](../SPEC.md) §5.4–§5.19, [FRONTEND.md](../FRONTEND.md), and the Files list above.
+See [SPEC.md](../../SPEC.md) §5.4–§5.19, [FRONTEND.md](../../FRONTEND.md), and the Files list above.
 
 ---
 
 ## Gate Checks
 
-Standard [STACK.md](../STACK.md) Fast and Full Gates plus `npm run bench:history` and `npm run bench:lifecycle`.
+Standard [STACK.md](../../STACK.md) Fast and Full Gates plus `npm run bench:history` and `npm run bench:lifecycle`.
 
 ---
 
