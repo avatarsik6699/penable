@@ -7,7 +7,7 @@
 | Change | `49` |
 | Slug | `worker-bundles-and-ui-renders` |
 | Title | Worker bundle deduplication, lean i18n and isolated diagnostics |
-| Status | `active` |
+| Status | `archived` |
 | Branch | `feature/49-worker-bundles-and-ui-renders` |
 
 ---
@@ -66,13 +66,13 @@ src/widgets/board-workspace/components/writing-surface/writing-surface.types.ts
 
 ## Contracts
 
-See [SPEC.md](../SPEC.md) §5.1–§5.28, [FRONTEND.md](../FRONTEND.md), and the Files list above.
+See [SPEC.md](../../SPEC.md) §5.1–§5.28, [FRONTEND.md](../../FRONTEND.md), and the Files list above.
 
 ---
 
 ## Gate Checks
 
-Standard [STACK.md](../STACK.md) Fast and Full Gates plus:
+Standard [STACK.md](../../STACK.md) Fast and Full Gates plus:
 - Verify `dist/assets/` contains zero `en.ts`/`ru.ts` translation catalogs inside any worker bundle and measure raw/gzip reduction against baseline (1,681 KB raw / 527 KB gzip).
 - Verify offline SW precache and worker-failure E2E fixtures continue to pass with ES module workers.
 - Verify interactive Playwriter smoke on an isolated Pages preview (writing, zoom, diagnostics panel open/close retaining last pen contact, EN/RU switch, clean console).
