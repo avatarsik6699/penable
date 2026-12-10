@@ -7,7 +7,7 @@
 | Change | `51` |
 | Slug | `storage-reliability-and-decomposition` |
 | Title | Storage reliability, shared IDB driver and coordinator cleanup |
-| Status | `active` |
+| Status | `archived` |
 | Branch | `feature/51-storage-reliability-and-decomposition` |
 
 ---
@@ -66,13 +66,13 @@ src/shared/ui/
 
 ## Contracts
 
-See [SPEC.md](../SPEC.md) §5.6–§5.28, [FRONTEND.md](../FRONTEND.md), and the Files list above.
+See [SPEC.md](../../SPEC.md) §5.6–§5.28, [FRONTEND.md](../../FRONTEND.md), and the Files list above.
 
 ---
 
 ## Gate Checks
 
-Standard [STACK.md](../STACK.md) Fast and Full Gates.
+Standard [STACK.md](../../STACK.md) Fast and Full Gates.
 
 ---
 
