@@ -3,7 +3,7 @@ import { CreditWindow } from "./credit-window";
 import { DocumentJobConfig } from "./document-jobs.config";
 import { DocumentWorkload } from "./document-workload";
 import {
-  BoardRegions,
+  BoardMasks,
   BoardText,
   type BoardItem,
   type Stroke,
@@ -169,7 +169,7 @@ export class SourceUpload {
 
         await queueMetadata(
           { ...entry, asset },
-          stroke.clip ? BoardRegions.vertexCount(stroke.clip) : 0,
+          stroke.clip ? BoardMasks.vertexCount(stroke.clip) : 0,
         );
 
         await checkpoint();
@@ -192,7 +192,7 @@ export class SourceUpload {
 
         await queueMetadata(
           stroke,
-          stroke.clip ? BoardRegions.vertexCount(stroke.clip) : 0,
+          stroke.clip ? BoardMasks.vertexCount(stroke.clip) : 0,
         );
 
         await checkpoint();
@@ -266,7 +266,7 @@ export class SourceUpload {
           geometry,
           ownKind: Object.hasOwn(stroke, "kind"),
         },
-        stroke.clip ? BoardRegions.vertexCount(stroke.clip) : 0,
+        stroke.clip ? BoardMasks.vertexCount(stroke.clip) : 0,
       );
 
       await checkpoint();

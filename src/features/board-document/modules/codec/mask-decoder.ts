@@ -1,5 +1,5 @@
 import { Messages } from "~/shared/lib/messages";
-import { type ClipMask, BoardRegions } from "~/entities/board";
+import { type ClipMask, BoardMasks } from "~/entities/board";
 import { CodecPrimitives } from "./document-codec.utils";
 
 function decodeMask(value: unknown): ClipMask {
@@ -18,7 +18,7 @@ function decodeMask(value: unknown): ClipMask {
 
       vertices += ring.length;
 
-      if (vertices > BoardRegions.REGION_LIMITS.mask)
+      if (vertices > BoardMasks.REGION_LIMITS.mask)
         CodecPrimitives.invalid(
           Messages.create("clipLimitOf8192VerticesExceeded"),
         );
@@ -45,7 +45,7 @@ function decodeMask(value: unknown): ClipMask {
 
   // Normalized topology has closed, nonintersecting outer/hole rings. Reject malformed
   // input, rather than silently repairing a backup and revealing hidden writing.
-  const normalized = BoardRegions.normalizeMask(mask);
+  const normalized = BoardMasks.normalizeMask(mask);
 
   if (JSON.stringify(normalized) !== JSON.stringify(mask))
     CodecPrimitives.invalid(Messages.create("clipNormalizedTopologyRequired"));

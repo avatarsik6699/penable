@@ -212,10 +212,11 @@ Updates cannot reload an active editor. Existing document sessions/leases retain
 
 ## Interface language
 
-App initializes the bundled i18next/react-i18next resources and owns language preferences/metadata.
+App initializes the bundled zero-dependency typed i18n resources and owns language preferences/metadata.
 Only app/adapters/locale-platform.ts accesses navigator, window/document and preference storage.
-Shared typed i18n is a UI service; the separate pure messages public entry carries code/parameters
-through entities, sessions and Worker transport without importing React/i18next/browser APIs.
+Shared typed i18n is a UI service backed by useSyncExternalStore; the separate pure messages public
+entry carries code/parameters through entities, sessions and Worker transport without importing
+React, browser APIs or translation catalogs (`messages/catalogs.ts` is the explicit secondary UI entry).
 Translate at display, retaining descriptors so visible errors change language. User content and
 stored titles are never translated. Locale changes cannot remount editor/session/canvas or enter
 per-pointer rendering. App composes a languageSettings slot into the existing gear View section;

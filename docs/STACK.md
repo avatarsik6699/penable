@@ -10,7 +10,7 @@
 |-------|------------|
 | Frontend | React + TypeScript, Vite SPA, colocated CSS Modules, Canvas 2D |
 | Input | Pointer Events, world-coordinate controller outside React's rendering cycle |
-| Localization | i18next27.1.2 + react-i18next18.0.1, bundled EN/RU, app-owned locale adapter |
+| Localization | Bundled zero-dependency typed EN/RU i18n, pure message descriptors, app-owned locale adapter |
 | Icons | lucide-react1.72.0, static named imports |
 | Selection geometry | polygon-clipping0.15.7; normalized local vector clips and source lineage |
 | Background jobs | Native module Worker; bounded transferable point chunks for large selection/validation/save |

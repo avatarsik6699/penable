@@ -295,6 +295,14 @@ export function checkGraph(context, files, root, report) {
       if (rasterFiles?.has(file)) workerCanvasCandidates.add(file);
       else workerCanvasDenied.add(file);
 
+      if (file === "src/shared/lib/messages/catalogs.ts")
+        report(
+          worker.file,
+          worker.node,
+          "worker-ui",
+          `Worker graph cannot load translation catalogs ${file}.`,
+        );
+
       if (isUiExecution(file) && !rasterFiles?.has(file))
         report(
           worker.file,

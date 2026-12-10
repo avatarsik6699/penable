@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Messages } from "~/shared/lib/messages";
+import { MessageCatalogs } from "~/shared/lib/messages/catalogs";
 import { I18n } from "~/shared/lib/i18n";
 import { BoardSelection, type Scene } from "~/entities/board";
 import { ImageAssets } from "~/features/board-document";
@@ -303,13 +304,13 @@ describe("image command cancellation and rejection", () => {
     I18n.initialize("en");
 
     expect(I18n.text(h.image.status.message)).toBe(
-      Messages.resources.en.imageExceeds8Mib,
+      MessageCatalogs.en.imageExceeds8Mib,
     );
 
-    await I18n.instance.changeLanguage("ru");
+    await I18n.changeLanguage("ru");
 
     expect(I18n.text(h.image.status.message)).toBe(
-      Messages.resources.ru.imageExceeds8Mib,
+      MessageCatalogs.ru.imageExceeds8Mib,
     );
 
     h.validate.mockImplementation(() => Promise.resolve());

@@ -1,5 +1,5 @@
 import { BoardWriting } from "./writing";
-import { BoardRegions } from "./regions";
+import { BoardMasks } from "./regions";
 import type { BoardItem, BoardSnapshot, Stroke } from "./board.types";
 
 function empty(): BoardSnapshot {
@@ -21,7 +21,7 @@ function copyItem(stroke: BoardItem, sharePoints: boolean): BoardItem {
     return {
       ...stroke,
       matrix: [...stroke.matrix],
-      clip: stroke.clip ? BoardRegions.cloneMask(stroke.clip) : undefined,
+      clip: stroke.clip ? BoardMasks.cloneMask(stroke.clip) : undefined,
     };
 
   const result: Stroke = {
@@ -54,7 +54,7 @@ function copyItem(stroke: BoardItem, sharePoints: boolean): BoardItem {
 
   if (stroke.translation) result.translation = { ...stroke.translation };
 
-  if (stroke.clip) result.clip = BoardRegions.cloneMask(stroke.clip);
+  if (stroke.clip) result.clip = BoardMasks.cloneMask(stroke.clip);
 
   return result;
 }

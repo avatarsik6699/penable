@@ -122,7 +122,10 @@ export const HelpControls: React.FC<HelpControlsTypes.Props> = (props) => {
           <p className={styles.hint}>
             {I18n.t("thisPanelStaysOpenWhileYouWrite")}
           </p>
-          <PointerDiagnostics diagnostics={props.diagnostics} />
+          <PointerDiagnostics
+            subscribe={props.subscribeDiagnostics}
+            getSnapshot={props.getDiagnostics}
+          />
         </div>
       )}
     </>

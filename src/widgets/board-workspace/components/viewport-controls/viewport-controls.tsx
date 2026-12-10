@@ -24,7 +24,7 @@ export const ViewportControls: React.FC<ViewportControlsTypes.Props> = (
       onClick={props.onZoomOut}
       aria-label={I18n.t("zoomOutBoard")}
       title={I18n.t("zoomOutBoard")}
-      disabled={props.historyState.busy || props.diagnostics.zoom <= 0.25}
+      disabled={props.historyState.busy || props.zoom <= 0.25}
     >
       <EditorIcon name="minus" />
     </Button>
@@ -33,20 +33,20 @@ export const ViewportControls: React.FC<ViewportControlsTypes.Props> = (
       onClick={props.onResetView}
       aria-label={I18n.text(
         Messages.create("zoomValuePercentSetTo100", {
-          p0: Math.round(props.diagnostics.zoom * 100),
+          p0: Math.round(props.zoom * 100),
         }),
       )}
       title={I18n.t("set100AroundTheScreenCenter")}
       disabled={props.historyState.busy}
     >
-      {Math.round(props.diagnostics.zoom * 100)}
+      {Math.round(props.zoom * 100)}
       <span>%</span>
     </Button>
     <Button
       onClick={props.onZoomIn}
       aria-label={I18n.t("zoomInBoard")}
       title={I18n.t("zoomInBoard")}
-      disabled={props.historyState.busy || props.diagnostics.zoom >= 8}
+      disabled={props.historyState.busy || props.zoom >= 8}
     >
       <EditorIcon name="plus" />
     </Button>

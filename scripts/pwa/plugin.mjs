@@ -34,25 +34,31 @@ export function appAvailabilityPlugin() {
       config = resolved;
     },
 
-    transformIndexHtml() {
-      return [
-        {
-          tag: "link",
-          attrs: {
-            rel: "manifest",
-            href: `${config.base}manifest.webmanifest`,
+    transformIndexHtml(html) {
+      return {
+        html: html.replace(
+          /<link\s+rel="icon"\s+href="data:,"\s*\/>/,
+          `<link rel="icon" type="image/png" sizes="192x192" href="${config.base}icon-192.png" />`,
+        ),
+        tags: [
+          {
+            tag: "link",
+            attrs: {
+              rel: "manifest",
+              href: `${config.base}manifest.webmanifest`,
+            },
+            injectTo: "head",
           },
-          injectTo: "head",
-        },
-        {
-          tag: "link",
-          attrs: {
-            rel: "apple-touch-icon",
-            href: `${config.base}icon-180.png`,
+          {
+            tag: "link",
+            attrs: {
+              rel: "apple-touch-icon",
+              href: `${config.base}icon-180.png`,
+            },
+            injectTo: "head",
           },
-          injectTo: "head",
-        },
-      ];
+        ],
+      };
     },
 
     async closeBundle() {

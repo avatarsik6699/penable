@@ -1,48 +1,53 @@
-import { createInstance } from "i18next";
-import { initReactI18next } from "react-i18next";
 import { Messages } from "~/shared/lib/messages";
+import { MessageCatalogs } from "~/shared/lib/messages/catalogs";
 import type { MessageTypes } from "~/shared/lib/messages";
 import type { I18nTypes } from "./i18n.types";
 
-const instance = createInstance();
-let initialized: Promise<unknown> | undefined;
+let current: I18nTypes.Language = "en";
+let initialized = false;
+const listeners = new Set<() => void>();
 
-function initialize(language: I18nTypes.Language): Promise<unknown> {
-  initialized ??= instance.use(initReactI18next).init({
-    lng: language,
-    fallbackLng: "en",
-    supportedLngs: ["en", "ru"],
-    resources: {
-      en: { translation: Messages.resources.en },
-      ru: { translation: Messages.resources.ru },
-    },
-    interpolation: { escapeValue: false },
-    react: { useSuspense: false },
-    initAsync: false,
-  });
+Messages.register(MessageCatalogs.en, MessageCatalogs.ru);
 
-  return initialized;
+function language(): I18nTypes.Language {
+  return current;
 }
 
-function parameter(value: MessageTypes.Parameter): string | number | boolean {
+async function changeLanguage(next: I18nTypes.Language): Promise<void> {
+  if (current === next) return;
+
+  current = next;
+
+  for (const listener of listeners) listener();
+}
+
+async function initialize(next: I18nTypes.Language): Promise<void> {
+  if (!initialized) {
+    initialized = true;
+    await changeLanguage(next);
+  }
+}
+
+function parameter(value: MessageTypes.Parameter): string {
   if (Array.isArray(value)) return value.map(parameter).join("");
 
   if (Messages.is(value)) return translate(value);
 
-  return typeof value === "number" || typeof value === "boolean"
-    ? value
-    : String(value ?? "");
+  return String(value ?? "");
 }
 
 function translate(value: MessageTypes.Descriptor): string {
-  const params = Object.fromEntries(
-    Object.entries(value.params ?? {}).map(([key, value]) => [
-      key,
-      parameter(value),
-    ]),
-  );
+  const catalog = MessageCatalogs[current] ?? MessageCatalogs.en;
 
-  return String(instance.t(value.code, params));
+  const template = Object.hasOwn(catalog, value.code)
+    ? catalog[value.code]
+    : Object.hasOwn(MessageCatalogs.en, value.code)
+      ? MessageCatalogs.en[value.code]
+      : value.code;
+
+  return template.replace(/{{(\w+)}}/g, (_, key: string) =>
+    parameter(value.params?.[key] ?? ""),
+  );
 }
 
 function text<T>(value: T): T extends MessageTypes.Descriptor ? string : T {
@@ -61,8 +66,8 @@ function resolve(
 ): I18nTypes.Language {
   if (preference !== "auto") return preference;
 
-  for (const language of languages) {
-    const base = language.toLowerCase().split(/[-_]/)[0];
+  for (const candidate of languages) {
+    const base = candidate.toLowerCase().split(/[-_]/)[0];
 
     if (base === "en" || base === "ru") return base;
   }
@@ -75,15 +80,16 @@ function preference(value: unknown): I18nTypes.Preference {
 }
 
 function bind(listener: () => void) {
-  instance.on("languageChanged", listener);
+  listeners.add(listener);
 
   return () => {
-    instance.off("languageChanged", listener);
+    listeners.delete(listener);
   };
 }
 
 export const I18n = {
-  instance,
+  language,
+  changeLanguage,
   initialize,
   text,
   t,

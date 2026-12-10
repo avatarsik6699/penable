@@ -5,7 +5,7 @@ import {
   BoardConstants,
   type Point,
   type StabilizationProfile,
-  BoardRegions,
+  BoardMasks,
 } from "~/entities/board";
 import { BoardWriting } from "~/entities/board";
 import { WritingDecoder } from "./writing-decoder";
@@ -199,9 +199,9 @@ function decodeStrokes(
 
       if (Object.hasOwn(stroke, "clip")) {
         result.clip = MaskDecoder.decodeMask(stroke.clip);
-        totalVertices += BoardRegions.vertexCount(result.clip);
+        totalVertices += BoardMasks.vertexCount(result.clip);
 
-        if (totalVertices > BoardRegions.REGION_LIMITS.document)
+        if (totalVertices > BoardMasks.REGION_LIMITS.document)
           CodecPrimitives.invalid(
             Messages.create("clipTotalLimitOf100000VerticesExceeded"),
           );

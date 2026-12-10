@@ -107,7 +107,7 @@ export type WorkspaceState = Readonly<{
   lastWritingView: WritingView | null;
   history: Readonly<HistoryState>;
   storage: Readonly<StorageState>;
-  diagnostics: Readonly<InputDiagnostics>;
+  zoom: number;
   generation: number;
   hasBoard: boolean;
   hasInk: boolean;

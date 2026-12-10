@@ -1,7 +1,8 @@
 import { Messages } from "~/shared/lib/messages";
 import {
   BoardTransforms,
-  BoardRegions,
+  BoardMasks,
+  BoardBounds,
   BoardLimits,
   BoardText,
   type BoardItem,
@@ -189,9 +190,9 @@ function decode(
       }
     } else return CodecPrimitives.invalid("item.kind");
 
-    vertices += result.clip ? BoardRegions.vertexCount(result.clip) : 0;
+    vertices += result.clip ? BoardMasks.vertexCount(result.clip) : 0;
 
-    if (vertices > BoardRegions.REGION_LIMITS.document)
+    if (vertices > BoardMasks.REGION_LIMITS.document)
       CodecPrimitives.invalid(Messages.create("clipTotalLimitExceeded"));
 
     if (result.source) {
@@ -211,7 +212,7 @@ function decode(
       sourceKinds.set(result.source, signature);
     }
 
-    const bounds = BoardRegions.visibleBounds([result]);
+    const bounds = BoardBounds.visibleBounds([result]);
 
     if (
       bounds &&

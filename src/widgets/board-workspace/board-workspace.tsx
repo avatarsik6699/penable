@@ -184,13 +184,14 @@ export const BoardWorkspace: React.FC<BoardWorkspaceTypes.Props> = (props) => {
         onMinimapToggle={() => workspace.changeMinimap(!workspace.minimapOpen)}
         bindMinimapTrigger={workspace.minimapPanel.bindTrigger}
         historyState={workspace.ui.history}
-        diagnostics={workspace.ui.diagnostics}
+        zoom={workspace.ui.zoom}
         selectionDisabled={unavailable}
       />
       <HelpControls
         open={workspace.panel === "help"}
         onOpenChange={(open) => workspace.changePanel(open ? "help" : null)}
-        diagnostics={workspace.ui.diagnostics}
+        subscribeDiagnostics={workspace.model.subscribeDiagnostics}
+        getDiagnostics={workspace.model.getDiagnostics}
         diagnosticsOpen={workspace.diagnosticsOpen}
         onDiagnosticsChange={workspace.changeDiagnostics}
         onCancelActiveInput={workspace.model.cancelActiveInput}

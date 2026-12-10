@@ -164,6 +164,7 @@ export const platformOwners = {
 
 // These are explicit secondary public APIs, never blanket access to private files.
 export const additionalPublicEntries = {
+  "src/shared/lib/messages": ["src/shared/lib/messages/catalogs.ts"],
   "src/features/board-document": ["src/features/board-document/worker.ts"],
   "src/widgets/board-workspace/components/writing-surface/native/images": [
     "src/widgets/board-workspace/components/writing-surface/native/images/worker.ts",

@@ -14,7 +14,7 @@ describe("localized mathematical recommendations", () => {
     "renders complete action and current-step names in %s",
     async (language, action, invalidStep, validStep) => {
       await I18n.initialize(language);
-      await I18n.instance.changeLanguage(language);
+      await I18n.changeLanguage(language);
 
       let state = TemplateDraft.create("axes");
 

@@ -37,7 +37,7 @@ vi.mock("react", async (importOriginal) => {
 beforeEach(async () => {
   hooks.states.length = 0;
   await I18n.initialize("en");
-  await I18n.instance.changeLanguage("en");
+  await I18n.changeLanguage("en");
 });
 
 describe("appearance save error ownership", () => {
@@ -65,7 +65,7 @@ describe("appearance save error ownership", () => {
     const retained = hooks.states[2] as MessageTypes.Value;
 
     expect(I18n.text(retained)).toBe("Could not save appearance.");
-    await I18n.instance.changeLanguage("ru");
+    await I18n.changeLanguage("ru");
     expect(I18n.text(retained)).toBe("Не удалось сохранить оформление.");
   });
 });

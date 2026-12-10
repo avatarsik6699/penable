@@ -1,6 +1,5 @@
 import type { MessageTypes } from "~/shared/lib/messages";
 import type { HistoryState } from "~/entities/board";
-import type { InputDiagnostics } from "../../model/workspace-model.types";
 
 export namespace ViewportControlsTypes {
   export type Props = {
@@ -16,7 +15,7 @@ export namespace ViewportControlsTypes {
       node: import("~/shared/lib/overlay").OverlayElements.Button | null,
     ) => void;
     historyState: HistoryState;
-    diagnostics: InputDiagnostics;
+    zoom: number;
     selectionDisabled: boolean;
   };
 }

@@ -59,6 +59,8 @@ export class WorkspaceModel {
   private initialBoard: BoardSnapshot | null = null;
   private session: DocumentSession | BoardLibrarySession | null = null;
   private listeners = new Set<() => void>();
+  private diagnosticListeners = new Set<() => void>();
+  private diagnostics: Readonly<InputDiagnostics>;
   private priorDisposal: Promise<void> = Promise.resolve();
   private lifetime: {
     active: boolean;
@@ -68,6 +70,8 @@ export class WorkspaceModel {
   private state: WorkspaceState;
 
   constructor(private readonly dependencies: WorkspaceDependencies) {
+    this.diagnostics = Object.freeze({ ...dependencies.diagnostics });
+
     this.state = Object.freeze({
       selectionShape: "rectangle",
       selection: Object.freeze({
@@ -87,7 +91,7 @@ export class WorkspaceModel {
       lastWritingView: null,
       history: Object.freeze({ canUndo: false, canRedo: false, busy: false }),
       storage: loadingStorage,
-      diagnostics: Object.freeze(dependencies.diagnostics),
+      zoom: dependencies.diagnostics.zoom,
       generation: 0,
       hasBoard: false,
       hasInk: false,
@@ -212,8 +216,23 @@ export class WorkspaceModel {
   readonly historyChanged = (state: HistoryState) =>
     this.patch({ history: Object.freeze({ ...state }) });
 
-  readonly diagnosticsChanged = (state: InputDiagnostics) =>
-    this.patch({ diagnostics: Object.freeze({ ...state }) });
+  readonly subscribeDiagnostics = (listener: () => void) => {
+    this.diagnosticListeners.add(listener);
+
+    return () => {
+      this.diagnosticListeners.delete(listener);
+    };
+  };
+
+  readonly getDiagnostics = (): Readonly<InputDiagnostics> => this.diagnostics;
+
+  readonly diagnosticsChanged = (state: InputDiagnostics) => {
+    this.diagnostics = Object.freeze({ ...state });
+
+    for (const listener of this.diagnosticListeners) listener();
+
+    if (this.state.zoom !== state.zoom) this.patch({ zoom: state.zoom });
+  };
 
   readonly unavailable = (unavailable: MessageTypes.Value) => {
     if (unavailable) this.textEditor = null;
@@ -272,6 +291,7 @@ export class WorkspaceModel {
       lastWritingView: board.lastWritingView ?? null,
       unavailable: "",
       navigationMessage: "",
+      zoom: board.viewport.zoom,
       history: Object.freeze({ canUndo: false, canRedo: false, busy: false }),
       generation: this.state.generation + 1,
     });

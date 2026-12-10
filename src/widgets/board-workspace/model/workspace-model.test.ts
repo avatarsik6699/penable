@@ -631,3 +631,40 @@ it("keeps finger editing an explicit transient tab preference and guards busy or
   stop();
   await h.sessions[0]!.dispose();
 });
+
+describe("isolated pointer diagnostics subscription", () => {
+  it("notifies only diagnostics listeners on pointer updates and notifies main state only on zoom changes", () => {
+    const h = harness();
+    const mainListener = vi.fn();
+    const diagnosticListener = vi.fn();
+
+    const unsubMain = h.model.subscribe(mainListener);
+    const unsubDiag = h.model.subscribeDiagnostics(diagnosticListener);
+
+    h.model.diagnosticsChanged({
+      ...diagnostics,
+      pointerType: "pen",
+      pressure: 0.42,
+      active: true,
+    });
+
+    expect(mainListener).not.toHaveBeenCalled();
+    expect(diagnosticListener).toHaveBeenCalledOnce();
+    expect(h.model.getDiagnostics().pressure).toBe(0.42);
+    expect(h.model.getSnapshot().zoom).toBe(1);
+
+    h.model.diagnosticsChanged({
+      ...diagnostics,
+      pointerType: "pen",
+      pressure: 0.5,
+      zoom: 2,
+    });
+
+    expect(mainListener).toHaveBeenCalledOnce();
+    expect(diagnosticListener).toHaveBeenCalledTimes(2);
+    expect(h.model.getSnapshot().zoom).toBe(2);
+
+    unsubMain();
+    unsubDiag();
+  });
+});

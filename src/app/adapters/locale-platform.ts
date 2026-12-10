@@ -55,7 +55,7 @@ export class LocalePreferences {
       return;
 
     this.snapshot = { preference, language, persistenceUnavailable };
-    void I18n.instance.changeLanguage(language);
+    void I18n.changeLanguage(language);
     this.metadata();
 
     for (const listener of this.listeners) listener();

@@ -1,6 +1,6 @@
 import { DocumentJobConfig } from "./document-jobs.config";
 import type { BoardItem, RegionInput, TextItem } from "~/entities/board";
-import { BoardRegions, BoardTemplates } from "~/entities/board";
+import { BoardMasks, BoardTemplates } from "~/entities/board";
 
 function textUnits(text: TextItem): number {
   return text.text.length + text.lines.length * 4;
@@ -40,7 +40,7 @@ function heavyDocument(
     else if (stroke.kind === "text") text += textUnits(stroke);
     else if (stroke.kind !== "image") points += stroke.points.length;
 
-    vertices += stroke.clip ? BoardRegions.vertexCount(stroke.clip) : 0;
+    vertices += stroke.clip ? BoardMasks.vertexCount(stroke.clip) : 0;
 
     if (
       points > DocumentJobConfig.heavyPoints ||

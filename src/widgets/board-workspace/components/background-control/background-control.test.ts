@@ -12,7 +12,7 @@ describe("localized background labels", () => {
     "separates labels from their semantic outputs in %s",
     async (language, contrast, spacing) => {
       await I18n.initialize(language);
-      await I18n.instance.changeLanguage(language);
+      await I18n.changeLanguage(language);
 
       const markup = renderToStaticMarkup(
         createElement(BackgroundControl, {

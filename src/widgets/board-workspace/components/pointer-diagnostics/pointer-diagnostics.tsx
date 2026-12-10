@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { Messages } from "~/shared/lib/messages";
 import { I18n } from "~/shared/lib/i18n";
 import styles from "./pointer-diagnostics.module.css";
@@ -7,6 +8,8 @@ import type { PointerDiagnosticsTypes } from "./pointer-diagnostics.types";
 export const PointerDiagnostics: React.FC<PointerDiagnosticsTypes.Props> = (
   props,
 ) => {
+  const diagnostics = useSyncExternalStore(props.subscribe, props.getSnapshot);
+
   return (
     <div className={styles["diagnostics"]}>
       <div className={styles["diagnostics-panel"]}>
@@ -15,22 +18,22 @@ export const PointerDiagnostics: React.FC<PointerDiagnosticsTypes.Props> = (
             <dt>{I18n.t("pointer")}</dt>
             <dd>
               {I18n.text(
-                props.diagnostics.pointerType === "unknown"
+                diagnostics.pointerType === "unknown"
                   ? Messages.create("notSpecified")
-                  : (props.diagnostics.pointerType ??
+                  : (diagnostics.pointerType ??
                       Messages.create("waitingForInput")),
               )}
             </dd>
           </div>
           <div>
             <dt>{I18n.t("pressure")}</dt>
-            <dd>{I18n.text(props.diagnostics.pressure?.toFixed(3) ?? "—")}</dd>
+            <dd>{I18n.text(diagnostics.pressure?.toFixed(3) ?? "—")}</dd>
           </div>
           <div>
             <dt>{I18n.t("stroke")}</dt>
             <dd>
               {I18n.text(
-                props.diagnostics.active
+                diagnostics.active
                   ? Messages.create("writing376")
                   : Messages.create("inactive"),
               )}
@@ -38,21 +41,21 @@ export const PointerDiagnostics: React.FC<PointerDiagnosticsTypes.Props> = (
           </div>
           <div>
             <dt>{I18n.t("nativeInputEvent")}</dt>
-            <dd>{props.diagnostics.inputEvent ?? "—"}</dd>
+            <dd>{diagnostics.inputEvent ?? "—"}</dd>
           </div>
           <div>
             <dt>{I18n.t("lastPenContact")}</dt>
-            <dd>{props.diagnostics.lastPenContact ?? "—"}</dd>
+            <dd>{diagnostics.lastPenContact ?? "—"}</dd>
           </div>
           <div>
             <dt>DPR</dt>
-            <dd>{props.diagnostics.dpr}</dd>
+            <dd>{diagnostics.dpr}</dd>
           </div>
           <div>
             <dt>Coalesced events</dt>
             <dd>
               {I18n.text(
-                props.diagnostics.coalesced
+                diagnostics.coalesced
                   ? Messages.create("available")
                   : Messages.create("standardEvents"),
               )}
@@ -60,24 +63,24 @@ export const PointerDiagnostics: React.FC<PointerDiagnosticsTypes.Props> = (
           </div>
           <div>
             <dt>{I18n.t("boardZoom")}</dt>
-            <dd>{Math.round(props.diagnostics.zoom * 100)}%</dd>
+            <dd>{Math.round(diagnostics.zoom * 100)}%</dd>
           </div>
           <div>
             <dt>{I18n.t("pinchScale")}</dt>
-            <dd>{I18n.text(props.diagnostics.nativeScale.toFixed(2))}×</dd>
+            <dd>{I18n.text(diagnostics.nativeScale.toFixed(2))}×</dd>
           </div>
           <div>
             <dt>{I18n.t("resolution")}</dt>
             <dd>
-              {I18n.text(props.diagnostics.effectiveRatio.toFixed(2))}× /
+              {I18n.text(diagnostics.effectiveRatio.toFixed(2))}× /
               {I18n.text(" ")}
-              {I18n.text(props.diagnostics.requestedRatio.toFixed(2))}×
+              {I18n.text(diagnostics.requestedRatio.toFixed(2))}×
             </dd>
           </div>
           <div>
             <dt>{I18n.t("eachLayer")}</dt>
             <dd>
-              {props.diagnostics.bitmapWidth} × {props.diagnostics.bitmapHeight}
+              {diagnostics.bitmapWidth} × {diagnostics.bitmapHeight}
               {I18n.text(" ")}
               px
             </dd>
@@ -85,13 +88,13 @@ export const PointerDiagnostics: React.FC<PointerDiagnosticsTypes.Props> = (
         </dl>
         <p
           className={
-            props.diagnostics.resolutionCapped
+            diagnostics.resolutionCapped
               ? styles["resolution-limit"]
               : undefined
           }
         >
           {I18n.text(
-            props.diagnostics.resolutionCapped
+            diagnostics.resolutionCapped
               ? Messages.create("resolutionLimitReached168MillionPixels")
               : Messages.create("resolutionEffectiveRequestedTwoLayersUpTo"),
           )}
