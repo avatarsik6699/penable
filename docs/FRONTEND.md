@@ -136,8 +136,9 @@ Do not create all directories or suffix files by template: every one must own ac
 - E2E specs import test only from fixtures and use domain fixtures. Fixtures own contexts/data and
   cleanup; Page Objects own low-level actions/assertions. Normal smoke and fault injection are
   separate; expected faults cannot mask unexpected errors.
-- Playwright uses isolated contexts, one worker, dedicated4185 preview, /penable/ base and
-  reuseExistingServer:false. Never use the person's Playwriter profile/storage for automated E2E.
+- Playwright uses isolated contexts, bounded cross-file workers (`fullyParallel: false`),
+  dedicated4185 preview, /penable/ base and reuseExistingServer:false. Never use the person's
+  Playwriter profile/storage for automated E2E.
 - Playwriter remains first for interactive UI evidence. Check desktop/narrow, fresh console,
   actual Pages worker paths, native raster and paired performance on the real refactored engine.
 - Gates add formatting, architecture policies/self-tests and browser smoke; Full Gate/local ship

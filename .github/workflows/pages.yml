@@ -38,6 +38,8 @@ jobs:
         run: npm run typecheck
       - name: Unit tests
         run: npm run test:unit
+      - name: Documentation integrity
+        run: npm run check:docs
       - name: Audit dependencies
         run: npm run audit:deps
       - name: Build for Pages

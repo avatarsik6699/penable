@@ -98,7 +98,7 @@ Initial publication is explicitly owner-authorized. Create the empty public repo
 Enable Pages with build_type=workflow and HTTPS enforcement. Only built dist is deployed.
 The installed gh run list lacks --branch; match JSON headSha to the pushed commit.
 Actions use pinned official commit SHAs; build has contents:read, deploy alone has pages/id-token write.
-CI runs lint/format/typecheck/unit/audit/build:pages, installs Chromium and runs E2E on that same dist artifact before upload. Secrets scanning remains mandatory locally in Full
+CI runs lint/format/typecheck/unit/docs/audit/build:pages, installs Chromium and runs E2E on that same dist artifact before upload. Secrets scanning remains mandatory locally in Full
 and Release Gates. No custom domain, cloud database, analytics or automatic note migration.
 
 If the browser test step fails in GitHub Actions, download the `playwright-failures-*` artifact
