@@ -31,6 +31,7 @@ import {
   type BoardLibrarySession,
   type BoardDocument,
   type ImportCandidate,
+  type BackupSlot,
   type BoardAppearance,
   DocumentErrors,
   DocumentCodec,
@@ -693,6 +694,27 @@ export class WorkspaceModel {
 
   readonly exportRaw = () =>
     this.exportRecord(this.session?.rawRecord, "penable-original-record.json");
+
+  readonly exportBackup = (slot: BackupSlot) => {
+    switch (slot) {
+      case "previous":
+        return this.exportPrevious();
+      case "upgrade":
+        return this.exportUpgrade();
+      case "schema3":
+        return this.exportSchema3();
+      case "schema4":
+        return this.exportSchema4();
+      case "schema5":
+        return this.exportSchema5();
+      case "schema6":
+        return this.exportSchema6();
+      case "library":
+        return this.exportLibrary();
+      case "raw":
+        return this.exportRaw();
+    }
+  };
 
   readonly retry = () => {
     const session = this.session;

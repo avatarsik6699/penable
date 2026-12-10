@@ -1,6 +1,10 @@
-import { Messages } from "~/shared/lib/messages";
+import { Messages, type MessageTypes } from "~/shared/lib/messages";
 import { I18n } from "~/shared/lib/i18n";
 import type React from "react";
+import type {
+  BackupSlot,
+  StorageState,
+} from "../../../../board-document.types";
 import type { StorageDetailsTypes } from "./storage-details.types";
 import styles from "./storage-details.module.css";
 import { Button } from "~/shared/ui/button";
@@ -9,8 +13,73 @@ import { StorageStatus } from "../storage-status";
 import { RecoveryBrowser } from "../recovery-browser";
 import { useExportCopy } from "./hooks/use-export-copy";
 
+type BackupDescriptor = {
+  slot: BackupSlot;
+  available: (state: StorageState) => boolean;
+  label: (state: StorageState) => MessageTypes.Descriptor;
+  icon: boolean;
+};
+
+const RECOVERY_SLOTS: readonly BackupDescriptor[] = [
+  {
+    slot: "raw",
+    available: (state) => Boolean(state.hasRawCopy),
+    label: () => Messages.create("originalRecord"),
+    icon: true,
+  },
+  {
+    slot: "schema6",
+    available: (state) => Boolean(state.hasSchema6Copy),
+    label: () => Messages.create("downloadCopyBeforeDocument6"),
+    icon: true,
+  },
+  {
+    slot: "schema5",
+    available: (state) => Boolean(state.hasSchema5Copy),
+    label: () => Messages.create("beforeTheToolsUpdate"),
+    icon: false,
+  },
+  {
+    slot: "schema4",
+    available: (state) => Boolean(state.hasSchema4Copy),
+    label: () => Messages.create("copyBeforeV4Update"),
+    icon: true,
+  },
+  {
+    slot: "library",
+    available: (state) => Boolean(state.hasLibraryCopy),
+    label: () => Messages.create("copyBeforeBoardLibrary"),
+    icon: true,
+  },
+  {
+    slot: "previous",
+    available: (state) => state.hasPrevious,
+    label: () => Messages.create("copyBeforeReplacement"),
+    icon: true,
+  },
+  {
+    slot: "schema3",
+    available: (state) => Boolean(state.hasSchema3Copy),
+    label: () => Messages.create("copyBeforeUpdate"),
+    icon: true,
+  },
+  {
+    slot: "upgrade",
+    available: (state) => Boolean(state.hasUpgradeCopy),
+    label: (state) =>
+      state.hasSchema3Copy
+        ? Messages.create("earlierCopyBeforeUpdate")
+        : Messages.create("copyBeforeUpdate"),
+    icon: true,
+  },
+];
+
 export const StorageDetails: React.FC<StorageDetailsTypes.Props> = (props) => {
   const exported = useExportCopy(props);
+
+  const backups = RECOVERY_SLOTS.filter((entry) =>
+    entry.available(props.state),
+  );
 
   return (
     <div className={styles.content}>
@@ -62,65 +131,18 @@ export const StorageDetails: React.FC<StorageDetailsTypes.Props> = (props) => {
       <RecoveryBrowser {...props.recovery} />
       <div className={styles.recovery}>
         <h3>{I18n.t("recoveryCopies")}</h3>
-        {props.state.hasRawCopy && (
-          <Button onClick={() => void exported.download(props.onRaw)}>
-            <EditorIcon name="history" />
-            {I18n.t("originalRecord")}
+        {backups.map((entry) => (
+          <Button
+            key={entry.slot}
+            onClick={() =>
+              void exported.download(() => props.onExportBackup(entry.slot))
+            }
+          >
+            {entry.icon && <EditorIcon name="history" />}
+            {I18n.text(entry.label(props.state))}
           </Button>
-        )}
-        {props.state.hasSchema6Copy && props.onSchema6 && (
-          <Button onClick={() => void exported.download(props.onSchema6!)}>
-            <EditorIcon name="history" />
-            {I18n.t("downloadCopyBeforeDocument6")}
-          </Button>
-        )}
-        {props.state.hasSchema5Copy && props.onSchema5 && (
-          <Button onClick={() => void exported.download(props.onSchema5!)}>
-            {I18n.t("beforeTheToolsUpdate")}
-          </Button>
-        )}
-        {props.state.hasSchema4Copy && (
-          <Button onClick={() => void exported.download(props.onSchema4)}>
-            <EditorIcon name="history" />
-            {I18n.t("copyBeforeV4Update")}
-          </Button>
-        )}
-        {props.state.hasLibraryCopy && (
-          <Button onClick={() => void exported.download(props.onLibrary)}>
-            <EditorIcon name="history" />
-            {I18n.t("copyBeforeBoardLibrary")}
-          </Button>
-        )}
-        {props.state.hasPrevious && (
-          <Button onClick={() => void exported.download(props.onPrevious)}>
-            <EditorIcon name="history" />
-            {I18n.t("copyBeforeReplacement")}
-          </Button>
-        )}
-        {props.state.hasSchema3Copy && (
-          <Button onClick={() => void exported.download(props.onSchema3)}>
-            <EditorIcon name="history" />
-            {I18n.t("copyBeforeUpdate")}
-          </Button>
-        )}
-        {props.state.hasUpgradeCopy && (
-          <Button onClick={() => void exported.download(props.onUpgrade)}>
-            <EditorIcon name="history" />
-            {I18n.text(
-              props.state.hasSchema3Copy
-                ? Messages.create("earlierCopyBeforeUpdate")
-                : Messages.create("copyBeforeUpdate"),
-            )}
-          </Button>
-        )}
-        {!props.state.hasPrevious &&
-          !props.state.hasSchema4Copy &&
-          !props.state.hasSchema5Copy &&
-          !props.state.hasSchema6Copy &&
-          !props.state.hasLibraryCopy &&
-          !props.state.hasRawCopy &&
-          !props.state.hasSchema3Copy &&
-          !props.state.hasUpgradeCopy && <p>{I18n.t("noRecoveryCopiesYet")}</p>}
+        ))}
+        {!backups.length && <p>{I18n.t("noRecoveryCopiesYet")}</p>}
       </div>
       <p className={styles.help}>{I18n.t("notesStayInThisBrowserProfileA")}</p>
     </div>

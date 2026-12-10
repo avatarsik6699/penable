@@ -476,12 +476,12 @@ export class BoardLibrarySession {
     try {
       signal.throwIfAborted();
       await this.repository!.update(catalog, change);
+      this.catalog = catalog;
       signal.throwIfAborted();
       await this.active!.dispose();
 
       signal.throwIfAborted();
 
-      this.catalog = catalog;
       await this.activate(catalog.activeId, prepared.owned);
     } finally {
       await prepared.owned?.close().catch(() => {});
@@ -538,13 +538,13 @@ export class BoardLibrarySession {
         create: { id, document: DocumentCodec.emptyDocument() },
       });
 
+      this.catalog = catalog;
       this.validationAbort.signal.throwIfAborted();
 
       await this.active!.dispose();
 
       this.validationAbort.signal.throwIfAborted();
 
-      this.catalog = catalog;
       await this.activate(id);
     });
   }

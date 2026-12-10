@@ -96,19 +96,28 @@ export class AppPlatform {
           });
         };
 
+        let installingCleanup: (() => void) | null = null;
+
         const observe = () => {
+          installingCleanup?.();
+          installingCleanup = null;
+
           const worker = registration.installing;
 
           if (worker) {
             worker.addEventListener("statechange", inspect);
 
-            this.cleanups.push(() =>
-              worker.removeEventListener("statechange", inspect),
-            );
+            installingCleanup = () =>
+              worker.removeEventListener("statechange", inspect);
           }
 
           inspect();
         };
+
+        this.cleanups.push(() => {
+          installingCleanup?.();
+          installingCleanup = null;
+        });
 
         registration.addEventListener("updatefound", observe);
 

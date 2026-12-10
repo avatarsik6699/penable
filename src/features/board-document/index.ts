@@ -27,6 +27,7 @@ export type {
   StoredRecord,
   WriterLease,
   SavePhase,
+  BackupSlot,
   StorageState,
   DocumentPersistence,
 } from "./board-document.types";

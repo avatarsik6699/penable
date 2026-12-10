@@ -9,6 +9,8 @@ import type {
 } from "~/entities/board";
 
 export namespace FragmentReaderTypes {
+  export type Request = Blob | { type: "ack"; seq: number };
+
   export type Response =
     | {
         type: "error";
@@ -16,6 +18,7 @@ export namespace FragmentReaderTypes {
       }
     | {
         type: "asset";
+        seq: number;
         asset: Omit<ImageAsset, "base64">;
         value: string;
         offset: number;
@@ -33,6 +36,7 @@ export namespace FragmentReaderTypes {
       }
     | {
         type: "points";
+        seq: number;
         values: Float64Array;
       }
     | {

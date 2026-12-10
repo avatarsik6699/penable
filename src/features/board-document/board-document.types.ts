@@ -118,6 +118,16 @@ export type WriterLease = {
 
 export type SavePhase = "loading" | "dirty" | "saving" | "saved" | "error";
 
+export type BackupSlot =
+  | "raw"
+  | "schema6"
+  | "schema5"
+  | "schema4"
+  | "library"
+  | "previous"
+  | "schema3"
+  | "upgrade";
+
 export type StorageState = {
   phase: SavePhase;
   loaded: boolean;

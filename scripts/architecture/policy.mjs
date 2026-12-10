@@ -47,6 +47,7 @@ export const platformOwners = {
     "messaging",
   ],
   "src/features/board-document/adapters/fragment-reader.types.ts": [
+    "files",
     "messaging",
   ],
   "src/features/board-document/adapters/fragment-reader-worker.ts": [
@@ -64,6 +65,7 @@ export const platformOwners = {
     ["worker", "url", "files", "messaging"],
   "src/widgets/board-workspace/components/writing-surface/native/rendering/rendering-context.types.ts":
     ["canvas"],
+  "src/features/board-document/adapters/idb-driver.ts": ["storage"],
   "src/features/board-document/adapters/library-indexeddb.ts": ["storage"],
   "src/features/board-document/adapters/library-factory.ts": ["dom"],
   "src/features/board-document/adapters/image-preflight.ts": [

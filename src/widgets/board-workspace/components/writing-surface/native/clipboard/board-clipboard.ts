@@ -262,6 +262,174 @@ export class BoardClipboard {
     }
   }
 
+  private async extractClipboardItem(
+    items: ClipboardItems,
+    ownAdvertised: boolean,
+  ): Promise<{
+    blob?: Blob;
+    own: boolean;
+    plainText: boolean;
+    opaque: boolean;
+  }> {
+    const editable = items.find((item) =>
+      item.types.includes(FragmentCodec.MIME),
+    );
+
+    if (editable)
+      return {
+        blob: await editable.getType(FragmentCodec.MIME),
+        own: true,
+        plainText: false,
+        opaque: false,
+      };
+
+    if (ownAdvertised)
+      throw Messages.error(
+        Messages.create("editableFragmentReadingIsUnavailableAllowClipboard"),
+      );
+
+    const image = items.find(
+      (item) =>
+        item.types.includes("image/png") || item.types.includes("image/jpeg"),
+    );
+
+    if (image)
+      return {
+        blob: await image.getType(
+          image.types.includes("image/png") ? "image/png" : "image/jpeg",
+        ),
+        own: false,
+        plainText: false,
+        opaque: false,
+      };
+
+    const text = items.find((item) => item.types.includes("text/plain"));
+
+    if (text)
+      return {
+        blob: await text.getType("text/plain"),
+        own: false,
+        plainText: true,
+        opaque: false,
+      };
+
+    return {
+      own: false,
+      plainText: false,
+      opaque: items.length > 0 && items.every((item) => !item.types.length),
+    };
+  }
+
+  private async acquireAsyncClipboard(
+    read: NonNullable<Clipboard["read"]>,
+    pending: AbortController,
+    fallback: Blob | undefined,
+    ownAdvertised: boolean,
+    nativePaste: boolean,
+  ): Promise<{
+    blob?: Blob;
+    own: boolean;
+    plainText: boolean;
+    unavailableOpaqueFormats: boolean;
+  } | null> {
+    let attempt = 0;
+
+    while (attempt < 2) {
+      attempt++;
+
+      try {
+        const items = await read.call(navigator.clipboard);
+
+        if (!this.current(pending, true)) return null;
+
+        const extracted = await this.extractClipboardItem(items, ownAdvertised);
+
+        if (!this.current(pending, true)) return null;
+
+        if (extracted.blob)
+          return {
+            blob: extracted.blob,
+            own: extracted.own,
+            plainText: extracted.plainText,
+            unavailableOpaqueFormats: false,
+          };
+
+        if (extracted.opaque && nativePaste && fallback && attempt === 1)
+          return {
+            blob: fallback,
+            own: false,
+            plainText: false,
+            unavailableOpaqueFormats: false,
+          };
+
+        if (extracted.opaque && attempt === 1) continue;
+
+        return {
+          own: false,
+          plainText: false,
+          unavailableOpaqueFormats: extracted.opaque && attempt === 2,
+        };
+      } catch (error) {
+        if (!this.current(pending, true)) return null;
+
+        const transient =
+          error instanceof DOMException &&
+          ["DataError", "InvalidStateError", "NotReadableError"].includes(
+            error.name,
+          );
+
+        if (transient && attempt === 1) continue;
+
+        throw error;
+      }
+    }
+
+    return {
+      own: false,
+      plainText: false,
+      unavailableOpaqueFormats: false,
+    };
+  }
+
+  private async applyPastePayload(
+    pending: AbortController,
+    blob: Blob,
+    own: boolean,
+    plainText: boolean,
+  ) {
+    if (own) {
+      const fragment = await FragmentReader.read(blob, pending.signal);
+
+      if (!this.current(pending, true)) return;
+
+      this.options.activate();
+
+      const inserted = await this.options.selection.insertFragment(fragment);
+
+      if (this.current(pending, true))
+        this.notice(
+          inserted
+            ? Messages.create("fragmentPasted")
+            : Messages.create("fragmentWasNotPastedTryTheAction"),
+        );
+
+      return;
+    }
+
+    if (plainText) {
+      if (blob.size > BoardText.maxLength * 4)
+        throw Messages.error(Messages.create("boardTextTooLong"));
+
+      const text = await blob.text();
+
+      if (this.current(pending, true)) await this.pasteText(text, pending);
+
+      return;
+    }
+
+    await this.options.insertImage(blob);
+  }
+
   async paste(
     fallback?: Blob,
     ownAdvertised = false,
@@ -291,96 +459,28 @@ export class BoardClipboard {
         return;
       }
 
+      const read = navigator.clipboard?.read;
+
       let blob: Blob | undefined,
         own = false,
         plainText = false,
         unavailableOpaqueFormats = false;
 
-      const read = navigator.clipboard?.read;
-
       if (read) {
-        let attempt = 0;
+        const payload = await this.acquireAsyncClipboard(
+          read,
+          pending,
+          fallback,
+          ownAdvertised,
+          nativePaste,
+        );
 
-        while (attempt < 2 && !blob) {
-          attempt++;
+        if (!payload || !this.current(pending, true)) return;
 
-          let opaque = false;
-
-          try {
-            const items = await read.call(navigator.clipboard);
-
-            if (!this.current(pending, true)) return;
-
-            const editable = items.find((item) =>
-              item.types.includes(FragmentCodec.MIME),
-            );
-
-            if (editable) {
-              blob = await editable.getType(FragmentCodec.MIME);
-              own = true;
-            } else {
-              if (ownAdvertised)
-                throw Messages.error(
-                  Messages.create(
-                    "editableFragmentReadingIsUnavailableAllowClipboard",
-                  ),
-                );
-
-              const image = items.find(
-                (item) =>
-                  item.types.includes("image/png") ||
-                  item.types.includes("image/jpeg"),
-              );
-
-              if (image)
-                blob = await image.getType(
-                  image.types.includes("image/png")
-                    ? "image/png"
-                    : "image/jpeg",
-                );
-              else {
-                const text = items.find((item) =>
-                  item.types.includes("text/plain"),
-                );
-
-                if (text) {
-                  blob = await text.getType("text/plain");
-                  plainText = true;
-                } else
-                  opaque =
-                    items.length > 0 &&
-                    items.every((item) => !item.types.length);
-              }
-            }
-
-            if (!this.current(pending, true)) return;
-
-            if (blob) break;
-
-            if (opaque && nativePaste && fallback && attempt === 1) {
-              blob = fallback;
-              break;
-            }
-
-            if (opaque && attempt === 1) continue;
-
-            if (opaque && attempt === 2) unavailableOpaqueFormats = true;
-
-            break;
-          } catch (error) {
-            if (!this.current(pending, true)) return;
-
-            const transient =
-              error instanceof DOMException &&
-              ["DataError", "InvalidStateError", "NotReadableError"].includes(
-                error.name,
-              );
-
-            if (transient && attempt === 1) continue;
-
-            throw error;
-          }
-        }
+        blob = payload.blob;
+        own = payload.own;
+        plainText = payload.plainText;
+        unavailableOpaqueFormats = payload.unavailableOpaqueFormats;
       } else {
         if (ownAdvertised)
           throw Messages.error(
@@ -401,31 +501,7 @@ export class BoardClipboard {
             : Messages.create("theClipboardContainsNoPenableFragmentPng"),
         );
 
-      if (own) {
-        const fragment = await FragmentReader.read(blob, pending.signal);
-
-        if (!this.current(pending, true)) return;
-
-        this.options.activate();
-
-        const inserted = await this.options.selection.insertFragment(fragment);
-
-        if (this.current(pending, true))
-          this.notice(
-            inserted
-              ? Messages.create("fragmentPasted")
-              : Messages.create("fragmentWasNotPastedTryTheAction"),
-          );
-      } else if (plainText) {
-        if (blob.size > BoardText.maxLength * 4)
-          throw Messages.error(Messages.create("boardTextTooLong"));
-
-        const text = await blob.text();
-
-        if (this.current(pending, true)) await this.pasteText(text, pending);
-      } else {
-        await this.options.insertImage(blob);
-      }
+      await this.applyPastePayload(pending, blob, own, plainText);
     } catch (error) {
       if (this.current(pending))
         this.notice(

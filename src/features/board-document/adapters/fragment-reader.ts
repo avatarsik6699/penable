@@ -24,39 +24,53 @@ export const FragmentReader = {
         { type: "module" },
       );
 
+      let settled = false;
+
       const strokes: BoardItem[] = [],
         assets = new Map<string, ImageAsset>(),
         chunks = new Map<string, string[]>();
 
       const finish = () => {
+        if (settled) return false;
+
+        settled = true;
         signal.removeEventListener("abort", abort);
         worker.terminate();
+
+        return true;
       };
 
       const abort = () => {
-        finish();
-        reject(Messages.error(Messages.create("pasteCancelled")));
+        if (finish()) reject(Messages.error(Messages.create("pasteCancelled")));
       };
 
       signal.addEventListener("abort", abort, { once: true });
 
       worker.onerror = (event) => {
         event.preventDefault();
-        finish();
 
-        reject(
-          Messages.error(Messages.create("couldNotReadThePenableFragment")),
-        );
+        if (finish())
+          reject(
+            Messages.error(Messages.create("couldNotReadThePenableFragment")),
+          );
+      };
+
+      worker.onmessageerror = () => {
+        if (finish())
+          reject(
+            Messages.error(Messages.create("couldNotReadThePenableFragment")),
+          );
       };
 
       worker.onmessage = ({
         data,
       }: MessageEvent<FragmentReaderTypes.Response>) => {
-        if (signal.aborted) return;
+        if (settled || signal.aborted) return;
 
         if (data.type === "error") {
-          finish();
-          reject(Messages.error(data.message));
+          if (finish()) reject(Messages.error(data.message));
+
+          return;
         }
 
         if (data.type === "asset") {
@@ -73,6 +87,10 @@ export const FragmentReader = {
 
             chunks.delete(data.asset.id);
           }
+
+          worker.postMessage({ type: "ack", seq: data.seq });
+
+          return;
         }
 
         if (data.type === "item") {
@@ -84,6 +102,8 @@ export const FragmentReader = {
           else if (data.item.kind === "template" || data.item.kind === "text")
             strokes.push(data.item);
           else strokes.push({ ...data.item, points: [] } as Stroke);
+
+          return;
         }
 
         if (data.type === "points") {
@@ -103,15 +123,21 @@ export const FragmentReader = {
                 time: data.values[i + 3]!,
               });
           }
+
+          worker.postMessage({ type: "ack", seq: data.seq });
+
+          return;
         }
 
-        if (data.type === "done") {
-          finish();
+        if (data.type === "done" && finish())
           resolve({ strokes, region: data.region });
-        }
       };
 
-      worker.postMessage(blob);
+      try {
+        worker.postMessage(blob);
+      } catch (error) {
+        if (finish()) reject(error);
+      }
     });
   },
 };

@@ -9,14 +9,7 @@ export namespace StorageDetailsTypes {
     | "recovery"
     | "busy"
     | "onExport"
-    | "onPrevious"
-    | "onUpgrade"
-    | "onSchema3"
-    | "onSchema4"
-    | "onSchema5"
-    | "onSchema6"
-    | "onLibrary"
-    | "onRaw"
+    | "onExportBackup"
     | "onRetry"
   > & {
     notice: MessageTypes.Value;

@@ -33,10 +33,16 @@ async function execute(items: BoardItem[]) {
   });
 
   const host = {
-    onmessage: null as ((event: MessageEvent<Blob>) => void) | null,
+    onmessage: null as
+      ((event: MessageEvent<FragmentReaderTypes.Request>) => void) | null,
 
     postMessage: (message: FragmentReaderTypes.Response) => {
       responses.push(message);
+
+      if (message.type === "asset" || message.type === "points")
+        host.onmessage!({
+          data: { type: "ack", seq: message.seq },
+        } as MessageEvent<FragmentReaderTypes.Request>);
 
       if (message.type === "done" || message.type === "error")
         resolve(responses);
@@ -137,10 +143,16 @@ describe("editable clipboard native image preflight", () => {
     });
 
     const host = {
-      onmessage: null as ((event: MessageEvent<Blob>) => void) | null,
+      onmessage: null as
+        ((event: MessageEvent<FragmentReaderTypes.Request>) => void) | null,
 
       postMessage: (message: FragmentReaderTypes.Response) => {
         responses.push(message);
+
+        if (message.type === "asset" || message.type === "points")
+          host.onmessage!({
+            data: { type: "ack", seq: message.seq },
+          } as MessageEvent<FragmentReaderTypes.Request>);
 
         if (message.type === "done" || message.type === "error") resolve();
       },

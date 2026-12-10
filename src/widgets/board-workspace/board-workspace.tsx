@@ -105,15 +105,8 @@ export const BoardWorkspace: React.FC<BoardWorkspaceTypes.Props> = (props) => {
             }}
             busy={workspace.ui.history.busy}
             onExport={workspace.model.exportCurrent}
-            onUpgrade={workspace.model.exportUpgrade}
+            onExportBackup={workspace.model.exportBackup}
             onOverlayChange={workspace.model.overlayChanged}
-            onPrevious={workspace.model.exportPrevious}
-            onSchema3={workspace.model.exportSchema3}
-            onSchema4={workspace.model.exportSchema4}
-            onSchema5={workspace.model.exportSchema5}
-            onSchema6={workspace.model.exportSchema6}
-            onLibrary={workspace.model.exportLibrary}
-            onRaw={workspace.model.exportRaw}
             onRetry={workspace.model.retry}
             onBeginImport={workspace.model.beginImport}
             onEndImport={workspace.model.endImport}

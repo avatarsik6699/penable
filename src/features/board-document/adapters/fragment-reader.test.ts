@@ -10,6 +10,7 @@ function setup() {
       ((event: MessageEvent<FragmentReaderTypes.Response>) => void) | null =
       null;
     onerror: ((event: ErrorEvent) => void) | null = null;
+    onmessageerror: (() => void) | null = null;
     postMessage = vi.fn();
     terminate = vi.fn();
 
@@ -77,6 +78,34 @@ describe("fragment reader cancellation boundary", () => {
       "Не удалось декодировать изображение фрагмента.",
     );
 
+    expect(workers[0]!.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("acknowledges streamed asset/point packets and rejects on messageerror", async () => {
+    const workers = setup(),
+      reading = FragmentReader.read(
+        new Blob(["fragment"]),
+        new AbortController().signal,
+      );
+
+    workers[0]!.onmessage!(
+      new MessageEvent<FragmentReaderTypes.Response>("message", {
+        data: {
+          type: "points",
+          seq: 1,
+          values: new Float64Array([0, 0, 0.5, 0]),
+        },
+      }),
+    );
+
+    expect(workers[0]!.postMessage).toHaveBeenCalledWith({
+      type: "ack",
+      seq: 1,
+    });
+
+    workers[0]!.onmessageerror!();
+
+    await expect(reading).rejects.toThrow();
     expect(workers[0]!.terminate).toHaveBeenCalledOnce();
   });
 });

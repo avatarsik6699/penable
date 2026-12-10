@@ -101,14 +101,7 @@ export const StoragePanel: React.FC<StoragePanelTypes.Props> = (props) => {
             hasDocument={props.hasDocument}
             recovery={props.recovery}
             onExport={props.onExport}
-            onPrevious={props.onPrevious}
-            onUpgrade={props.onUpgrade}
-            onSchema3={props.onSchema3}
-            onSchema4={props.onSchema4}
-            onSchema5={props.onSchema5}
-            onSchema6={props.onSchema6}
-            onLibrary={props.onLibrary}
-            onRaw={props.onRaw}
+            onExportBackup={props.onExportBackup}
             onRetry={props.onRetry}
             notice={panel.notice}
             onFeedback={panel.feedback}

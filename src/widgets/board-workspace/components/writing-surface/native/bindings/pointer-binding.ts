@@ -149,19 +149,24 @@ function create(
     publishHistoryState();
   };
 
-  const move = (event: PointerEvent) => {
+  const handleBlocked = () => {
     if (
-      interactionsBlocked() ||
-      (!canWrite() &&
-        (input.pointerId !== null ||
-          eraser.pointerId !== null ||
-          selection.pointerId !== null))
-    ) {
-      if (options.preserveBlockedSelection?.()) cancelGestures();
-      else cancel();
+      !interactionsBlocked() &&
+      (canWrite() ||
+        (input.pointerId === null &&
+          eraser.pointerId === null &&
+          selection.pointerId === null))
+    )
+      return false;
 
-      return;
-    }
+    if (options.preserveBlockedSelection?.()) cancelGestures();
+    else cancel();
+
+    return true;
+  };
+
+  const move = (event: PointerEvent) => {
+    if (handleBlocked()) return;
 
     if (options.inputBusy?.()) return;
 
@@ -234,18 +239,7 @@ function create(
   };
 
   const up = (event: PointerEvent) => {
-    if (
-      interactionsBlocked() ||
-      (!canWrite() &&
-        (input.pointerId !== null ||
-          eraser.pointerId !== null ||
-          selection.pointerId !== null))
-    ) {
-      if (options.preserveBlockedSelection?.()) cancelGestures();
-      else cancel();
-
-      return;
-    }
+    if (handleBlocked()) return;
 
     if (options.inputBusy?.()) return;
 

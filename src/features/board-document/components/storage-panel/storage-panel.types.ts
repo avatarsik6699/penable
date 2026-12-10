@@ -1,6 +1,6 @@
 import type { MessageTypes } from "~/shared/lib/messages";
 import type { ImportCandidate } from "../../modules/import-candidates";
-import type { StorageState } from "../../board-document.types";
+import type { BackupSlot, StorageState } from "../../board-document.types";
 import type { RecoveryBrowserTypes } from "./components/recovery-browser";
 
 export namespace StoragePanelTypes {
@@ -15,14 +15,9 @@ export namespace StoragePanelTypes {
     recovery: RecoveryBrowserTypes.Props;
     busy: boolean;
     onExport: () => Promise<MessageTypes.Value>;
-    onUpgrade: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onPrevious: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onSchema3: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onSchema4: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onSchema5?: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onSchema6?: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onLibrary: () => MessageTypes.Value | Promise<MessageTypes.Value>;
-    onRaw: () => MessageTypes.Value | Promise<MessageTypes.Value>;
+    onExportBackup: (
+      slot: BackupSlot,
+    ) => MessageTypes.Value | Promise<MessageTypes.Value>;
     onRetry: () => void;
     onBeginImport: () => MessageTypes.Value;
     onEndImport: () => void;

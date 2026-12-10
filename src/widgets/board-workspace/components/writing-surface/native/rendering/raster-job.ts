@@ -13,22 +13,35 @@ function render(blob: Blob, signal: AbortSignal): Promise<Blob> {
       { type: "module" },
     );
 
+    let settled = false;
+
     const finish = () => {
+      if (settled) return false;
+
+      settled = true;
       signal.removeEventListener("abort", abort);
       worker.terminate();
+
+      return true;
     };
 
     const abort = () => {
-      finish();
-      reject(Messages.error(Messages.create("imagePreparationCancelled")));
+      if (finish())
+        reject(Messages.error(Messages.create("imagePreparationCancelled")));
     };
 
     signal.addEventListener("abort", abort, { once: true });
 
     worker.onerror = (event) => {
       event.preventDefault();
-      finish();
-      reject(Messages.error(Messages.create("couldNotPrepareTheImage")));
+
+      if (finish())
+        reject(Messages.error(Messages.create("couldNotPrepareTheImage")));
+    };
+
+    worker.onmessageerror = () => {
+      if (finish())
+        reject(Messages.error(Messages.create("couldNotPrepareTheImage")));
     };
 
     worker.onmessage = ({
@@ -37,7 +50,7 @@ function render(blob: Blob, signal: AbortSignal): Promise<Blob> {
       blob?: Blob;
       error?: MessageTypes.Value;
     }>) => {
-      finish();
+      if (!finish()) return;
 
       if (data.blob) resolve(data.blob);
       else
@@ -48,7 +61,11 @@ function render(blob: Blob, signal: AbortSignal): Promise<Blob> {
         );
     };
 
-    worker.postMessage({ blob });
+    try {
+      worker.postMessage({ blob });
+    } catch (error) {
+      if (finish()) reject(error);
+    }
   });
 }
 

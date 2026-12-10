@@ -1,18 +1,38 @@
 import { Messages } from "~/shared/lib/messages";
 import { ImagePreflight } from "./image-preflight";
 import { DocumentCodec } from "../modules/codec";
+import { CreditWindow } from "../modules/credit-window";
 import { FragmentCodec } from "../modules/fragments";
 import type { FragmentReaderTypes } from "./fragment-reader.types";
 
 const host = self as unknown as {
-  onmessage: ((event: MessageEvent<Blob>) => void) | null;
+  onmessage:
+    ((event: MessageEvent<FragmentReaderTypes.Request>) => void) | null;
   postMessage: (
     message: FragmentReaderTypes.Response,
     transfer?: Transferable[],
   ) => void;
 };
 
+let credit: CreditWindow | null = null;
+
 host.onmessage = ({ data }) => {
+  if (!(data instanceof Blob)) {
+    if (data && data.type === "ack") {
+      try {
+        credit?.acknowledge(data.seq);
+      } catch (error) {
+        credit?.fail(error);
+      }
+    }
+
+    return;
+  }
+
+  const stream = new CreditWindow();
+
+  credit = stream;
+
   void (async () => {
     try {
       if (data.size > FragmentCodec.LIMIT)
@@ -35,14 +55,20 @@ host.onmessage = ({ data }) => {
           if (!assets.has(item.asset.id)) {
             const { base64, ...asset } = item.asset;
 
-            for (let offset = 0; offset < base64.length; offset += 65536)
-              host.postMessage({
-                type: "asset",
-                asset,
-                value: base64.slice(offset, offset + 65536),
-                offset,
-                length: base64.length,
-              });
+            for (let offset = 0; offset < base64.length; offset += 65536) {
+              const value = base64.slice(offset, offset + 65536);
+
+              await stream.send((seq) =>
+                host.postMessage({
+                  type: "asset",
+                  seq,
+                  asset,
+                  value,
+                  offset,
+                  length: base64.length,
+                }),
+              );
+            }
 
             assets.add(item.asset.id);
           }
@@ -68,13 +94,20 @@ host.onmessage = ({ data }) => {
               values.set([p.x, p.y, p.pressure, p.time], i * 4),
             );
 
-            host.postMessage({ type: "points", values }, [values.buffer]);
+            await stream.send((seq) =>
+              host.postMessage({ type: "points", seq, values }, [
+                values.buffer,
+              ]),
+            );
           }
         }
       }
 
+      await stream.drain();
       host.postMessage({ type: "done", region: fragment.region ?? [] });
     } catch (error) {
+      stream.fail(error);
+
       host.postMessage({
         type: "error",
         message:
@@ -82,6 +115,8 @@ host.onmessage = ({ data }) => {
             ? Messages.from(error)
             : Messages.create("invalidPenableFragment"),
       });
+    } finally {
+      if (credit === stream) credit = null;
     }
   })();
 };

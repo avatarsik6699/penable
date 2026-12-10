@@ -6,11 +6,12 @@ import type {
   DocumentRepository,
   StoredRecord,
 } from "../board-document.types";
+import { IdbDriver } from "./idb-driver";
 
-const DATABASE_NAME = "penable";
-const STORE_NAME = "documents";
+const DATABASE_NAME = IdbDriver.DATABASE_NAME;
+const STORE_NAME = IdbDriver.STORE_NAME;
 
-function openRepository(
+async function openRepository(
   onInvalidated: (message: MessageTypes.Value) => void,
   factory: IDBFactory | undefined = globalThis.indexedDB,
   boardId = "main",
@@ -21,454 +22,250 @@ function openRepository(
     boardId === "main" ? name : `${boardKey}:${name}`;
 
   if (!/^[a-zA-Z0-9_-]{1,160}$/.test(boardId))
-    return Promise.reject(
-      Messages.error(Messages.create("invalidBoardIdentifier")),
-    );
+    throw Messages.error(Messages.create("invalidBoardIdentifier"));
 
-  if (!factory)
-    return Promise.reject(
-      Messages.error(Messages.create("indexeddbIsUnavailableInThisBrowser")),
-    );
+  const connection = await IdbDriver.open(
+    onInvalidated,
+    {
+      blocked: "anotherPageIsBlockingStorageAccessClose",
+      openFailed: "couldNotOpenIndexeddb",
+      missingStore: "unsupportedStorageStructure",
+      badStructure: "unsupportedDocumentsStructureExistingDataIsUnchanged",
+      versionChange: "anotherTabIsChangingTheStorageVersion",
+      connectionClosedEvent: "storageConnectionClosedReconnectNotesInMemory",
+      connectionClosedWrite: "storageConnectionClosed",
+      cancelled: "transactionCancelled",
+      failed: "indexeddbTransactionFailed",
+    },
+    factory,
+  );
 
-  return new Promise((resolve, reject) => {
-    let settled = false;
-    const opening = factory.open(DATABASE_NAME, 1);
+  const transaction = connection.transaction;
+  let schema2Preserved = false;
+  let schema3Preserved = false;
 
-    opening.onblocked = () => {
-      settled = true;
+  function preserveSchema1(store: IDBObjectStore, candidate: BoardDocument) {
+    if (candidate.schemaVersion !== 2 || schema2Preserved) return;
 
-      reject(
-        Messages.error(
-          Messages.create("anotherPageIsBlockingStorageAccessClose"),
-        ),
-      );
+    const main = store.get(boardKey),
+      backupKey = store.getKey(backupKeyFor("before-schema2"));
+
+    let mainReady = false,
+      backupReady = false;
+
+    const preserve = () => {
+      if (!mainReady || !backupReady) return;
+
+      const raw: unknown = main.result;
+
+      if (
+        backupKey.result === undefined &&
+        raw &&
+        typeof raw === "object" &&
+        "schemaVersion" in raw &&
+        raw.schemaVersion === 1
+      )
+        store.put(raw, backupKeyFor("before-schema2"));
     };
 
-    opening.onerror = () => {
-      settled = true;
-
-      reject(
-        opening.error ??
-          Messages.error(Messages.create("couldNotOpenIndexeddb")),
-      );
+    main.onsuccess = () => {
+      mainReady = true;
+      preserve();
     };
 
-    opening.onupgradeneeded = () => {
-      if (settled) {
-        opening.transaction?.abort();
+    backupKey.onsuccess = () => {
+      backupReady = true;
+      preserve();
+    };
+  }
 
-        return;
-      }
+  function preserveSchema3(store: IDBObjectStore, candidate: BoardDocument) {
+    if (candidate.schemaVersion !== 3 || schema3Preserved) return;
 
-      if (!opening.result.objectStoreNames.contains(STORE_NAME))
-        opening.result.createObjectStore(STORE_NAME);
+    const main = store.get(boardKey),
+      backup = store.getKey(backupKeyFor("before-schema3"));
+
+    let mainReady = false,
+      backupReady = false;
+
+    const preserve = () => {
+      if (!mainReady || !backupReady || backup.result !== undefined) return;
+
+      const raw: unknown = main.result;
+
+      if (
+        raw &&
+        typeof raw === "object" &&
+        "schemaVersion" in raw &&
+        (raw.schemaVersion === 1 || raw.schemaVersion === 2)
+      )
+        store.put(raw, backupKeyFor("before-schema3"));
     };
 
-    opening.onsuccess = () => {
-      const db = opening.result;
+    main.onsuccess = () => {
+      mainReady = true;
+      preserve();
+    };
 
-      if (settled) {
-        db.close();
+    backup.onsuccess = () => {
+      backupReady = true;
+      preserve();
+    };
+  }
 
-        return;
-      }
+  function preserveItemSchemas(
+    store: IDBObjectStore,
+    candidate: BoardDocument,
+    result: (copy: StoredRecord) => void,
+  ) {
+    if (!DocumentSchema.itemDocument(candidate.schemaVersion)) return;
 
-      settled = true;
+    const target = DocumentSchema.current(candidate.strokes);
 
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.close();
-        reject(Messages.error(Messages.create("unsupportedStorageStructure")));
+    const versions = target === 6 ? ([4, 5, 6] as const) : ([4, 5] as const);
 
-        return;
-      }
+    const backups = versions.map((version) => ({
+      version,
+      key: backupKeyFor(`before-schema${version}`),
+      request: store.getKey(backupKeyFor(`before-schema${version}`)),
+    }));
 
-      try {
-        const store = db
-          .transaction(STORE_NAME, "readonly")
-          .objectStore(STORE_NAME);
+    const currentKey = target === 6 ? store.getKey(boardKey) : null;
+    const current = store.get(boardKey);
 
-        if (store.keyPath !== null || store.autoIncrement)
-          throw Messages.error(
-            Messages.create(
-              "unsupportedDocumentsStructureExistingDataIsUnchanged",
-            ),
-          );
-      } catch (error) {
-        db.close();
-        reject(error);
-
-        return;
-      }
-
-      let closed = false;
-      let schema2Preserved = false;
-      let schema3Preserved = false;
-      const pending = new Set<Promise<unknown>>();
-
-      const invalidate = (message: MessageTypes.Value) => {
-        if (closed) return;
-
-        closed = true;
-        db.close();
-        onInvalidated(message);
+    current.onsuccess = () => {
+      const raw = {
+        exists: currentKey ? currentKey.result !== undefined : true,
+        value: current.result as unknown,
       };
 
-      db.onversionchange = () =>
-        invalidate(Messages.create("anotherTabIsChangingTheStorageVersion"));
+      const eligible = DocumentSchema.upgradeBackups(target, raw);
 
-      db.onclose = () =>
-        invalidate(
-          Messages.create("storageConnectionClosedReconnectNotesInMemory"),
-        );
+      for (const backup of backups) {
+        if (
+          backup.request.result === undefined &&
+          eligible[`beforeSchema${backup.version}`]
+        ) {
+          store.put(raw.value, backup.key);
 
-      function transaction<T>(
-        mode: IDBTransactionMode,
-        run: (store: IDBObjectStore, result: (value: T) => void) => void,
-      ): Promise<T> {
-        if (closed)
-          return Promise.reject(
-            Messages.error(Messages.create("storageConnectionClosed")),
-          );
-
-        let tx: IDBTransaction;
-
-        try {
-          tx = db.transaction(STORE_NAME, mode);
-        } catch (error) {
-          return Promise.reject(error);
+          if (backup.version === 6) result(raw);
         }
-
-        const task = new Promise<T>((done, fail) => {
-          let result: T;
-          let failure: unknown;
-
-          tx.oncomplete = () => {
-            if (failure) fail(failure);
-            else done(result);
-          };
-
-          tx.onabort = () =>
-            fail(
-              failure ??
-                tx.error ??
-                Messages.error(Messages.create("transactionCancelled")),
-            );
-
-          tx.onerror = () => {
-            failure =
-              tx.error ??
-              Messages.error(Messages.create("indexeddbTransactionFailed"));
-          };
-
-          try {
-            run(tx.objectStore(STORE_NAME), (value) => {
-              result = value;
-            });
-          } catch (error) {
-            failure = error;
-
-            try {
-              tx.abort();
-            } catch {
-              fail(error);
-            }
-          }
-        });
-
-        pending.add(task);
-
-        void task.then(
-          () => pending.delete(task),
-          () => pending.delete(task),
-        );
-
-        return task;
       }
+    };
+  }
 
-      function preserveSchema1(
-        store: IDBObjectStore,
-        candidate: BoardDocument,
-      ) {
-        if (candidate.schemaVersion !== 2 || schema2Preserved) return;
+  function replaceDocument(
+    previous: unknown,
+    candidate: BoardDocument,
+    fromStored = false,
+  ): Promise<StoredRecord | void> {
+    return transaction<StoredRecord | void>("readwrite", (store, result) => {
+      preserveItemSchemas(store, candidate, result);
+      preserveSchema1(store, candidate);
+      preserveSchema3(store, candidate);
 
-        const main = store.get(boardKey),
-          backupKey = store.getKey(backupKeyFor("before-schema2"));
+      const savePrevious = (value: unknown) =>
+        store.put(value, backupKeyFor("before-import"));
 
-        let mainReady = false,
-          backupReady = false;
-
-        const preserve = () => {
-          if (!mainReady || !backupReady) return;
-
-          const raw: unknown = main.result;
-
-          if (
-            backupKey.result === undefined &&
-            raw &&
-            typeof raw === "object" &&
-            "schemaVersion" in raw &&
-            raw.schemaVersion === 1
-          )
-            store.put(raw, backupKeyFor("before-schema2"));
-        };
-
-        main.onsuccess = () => {
-          mainReady = true;
-          preserve();
-        };
-
-        backupKey.onsuccess = () => {
-          backupReady = true;
-          preserve();
-        };
-      }
-
-      function preserveSchema3(
-        store: IDBObjectStore,
-        candidate: BoardDocument,
-      ) {
-        if (candidate.schemaVersion !== 3 || schema3Preserved) return;
-
-        const main = store.get(boardKey),
-          backup = store.getKey(backupKeyFor("before-schema3"));
-
-        let mainReady = false,
-          backupReady = false;
-
-        const preserve = () => {
-          if (!mainReady || !backupReady || backup.result !== undefined) return;
-
-          const raw: unknown = main.result;
-
-          if (
-            raw &&
-            typeof raw === "object" &&
-            "schemaVersion" in raw &&
-            (raw.schemaVersion === 1 || raw.schemaVersion === 2)
-          )
-            store.put(raw, backupKeyFor("before-schema3"));
-        };
-
-        main.onsuccess = () => {
-          mainReady = true;
-          preserve();
-        };
-
-        backup.onsuccess = () => {
-          backupReady = true;
-          preserve();
-        };
-      }
-
-      function preserveItemSchemas(
-        store: IDBObjectStore,
-        candidate: BoardDocument,
-        result: (copy: StoredRecord) => void,
-      ) {
-        if (!DocumentSchema.itemDocument(candidate.schemaVersion)) return;
-
-        const target = DocumentSchema.current(candidate.strokes);
-
-        const versions =
-          target === 6 ? ([4, 5, 6] as const) : ([4, 5] as const);
-
-        const backups = versions.map((version) => ({
-          version,
-          key: backupKeyFor(`before-schema${version}`),
-          request: store.getKey(backupKeyFor(`before-schema${version}`)),
-        }));
-
-        const currentKey = target === 6 ? store.getKey(boardKey) : null;
+      if (fromStored) {
         const current = store.get(boardKey);
 
         current.onsuccess = () => {
-          const raw = {
-            exists: currentKey ? currentKey.result !== undefined : true,
-            value: current.result as unknown,
-          };
-
-          const eligible = DocumentSchema.upgradeBackups(target, raw);
-
-          for (const backup of backups) {
-            if (
-              backup.request.result === undefined &&
-              eligible[`beforeSchema${backup.version}`]
-            ) {
-              store.put(raw.value, backup.key);
-
-              if (backup.version === 6) result(raw);
-            }
+          try {
+            savePrevious(current.result as unknown);
+          } catch {
+            store.transaction.abort();
           }
         };
-      }
+      } else
+        savePrevious(
+          previous &&
+            typeof previous === "object" &&
+            "strokes" in previous &&
+            "schemaVersion" in previous &&
+            DocumentSchema.itemDocument(previous.schemaVersion)
+            ? DocumentCodec.encodeDocument(previous as BoardDocument)
+            : previous,
+        );
 
-      function replaceDocument(
-        previous: unknown,
-        candidate: BoardDocument,
-        fromStored = false,
-      ): Promise<StoredRecord | void> {
-        return transaction<StoredRecord | void>(
-          "readwrite",
-          (store, result) => {
-            preserveItemSchemas(store, candidate, result);
-            preserveSchema1(store, candidate);
-            preserveSchema3(store, candidate);
+      store.put(
+        DocumentSchema.itemDocument(candidate.schemaVersion)
+          ? DocumentCodec.encodeDocument(candidate)
+          : candidate,
+        boardKey,
+      );
 
-            const savePrevious = (value: unknown) =>
-              store.put(value, backupKeyFor("before-import"));
+      result(undefined);
+    }).then((copy) => {
+      schema2Preserved = candidate.schemaVersion === 2;
+      schema3Preserved = candidate.schemaVersion === 3;
 
-            if (fromStored) {
-              const current = store.get(boardKey);
+      return copy;
+    });
+  }
 
-              current.onsuccess = () => {
-                try {
-                  savePrevious(current.result as unknown);
-                } catch {
-                  store.transaction.abort();
-                }
-              };
-            } else
-              savePrevious(
-                previous &&
-                  typeof previous === "object" &&
-                  "strokes" in previous &&
-                  "schemaVersion" in previous &&
-                  DocumentSchema.itemDocument(previous.schemaVersion)
-                  ? DocumentCodec.encodeDocument(previous as BoardDocument)
-                  : previous,
-              );
-
-            store.put(
-              DocumentSchema.itemDocument(candidate.schemaVersion)
-                ? DocumentCodec.encodeDocument(candidate)
-                : candidate,
-              boardKey,
-            );
-
-            result(undefined);
-          },
-        ).then((copy) => {
-          schema2Preserved = candidate.schemaVersion === 2;
-          schema3Preserved = candidate.schemaVersion === 3;
-
-          return copy;
+  return {
+    read: () =>
+      transaction("readonly", (store, result) => {
+        result({
+          main: IdbDriver.readRecord(store, boardKey),
+          beforeImport: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-import"),
+          ),
+          beforeSchema2: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-schema2"),
+          ),
+          beforeSchema3: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-schema3"),
+          ),
+          beforeSchema4: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-schema4"),
+          ),
+          beforeSchema5: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-schema5"),
+          ),
+          beforeSchema6: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-schema6"),
+          ),
+          beforeLibrary: IdbDriver.readRecord(
+            store,
+            backupKeyFor("before-library"),
+          ),
         });
-      }
+      }),
 
-      resolve({
-        read: () =>
-          transaction("readonly", (store, result) => {
-            const values = {
-              main: { exists: false, value: undefined as unknown },
-              beforeImport: { exists: false, value: undefined as unknown },
-              beforeSchema2: { exists: false, value: undefined as unknown },
-              beforeSchema3: { exists: false, value: undefined as unknown },
-              beforeSchema5: { exists: false, value: undefined as unknown },
-              beforeSchema6: { exists: false, value: undefined as unknown },
-              beforeSchema4: { exists: false, value: undefined as unknown },
-              beforeLibrary: { exists: false, value: undefined as unknown },
-            };
+    write: (document: BoardDocument) => {
+      return transaction<StoredRecord | void>("readwrite", (store, result) => {
+        preserveItemSchemas(store, document, result);
+        preserveSchema1(store, document);
+        preserveSchema3(store, document);
 
-            for (const [name, key] of [
-              ["beforeSchema6", backupKeyFor("before-schema6")],
-              ["beforeSchema5", backupKeyFor("before-schema5")],
-              ["beforeSchema4", backupKeyFor("before-schema4")],
-              ["beforeLibrary", backupKeyFor("before-library")],
-            ] as const) {
-              const request = store.get(key),
-                exists = store.getKey(key);
+        store.put(
+          DocumentSchema.itemDocument(document.schemaVersion)
+            ? DocumentCodec.encodeDocument(document)
+            : document,
+          boardKey,
+        );
 
-              request.onsuccess = () => {
-                values[name].value = request.result as unknown;
-              };
+        result(undefined);
+      }).then((copy) => {
+        schema2Preserved = document.schemaVersion === 2;
+        schema3Preserved = document.schemaVersion === 3;
 
-              exists.onsuccess = () => {
-                values[name].exists = exists.result !== undefined;
-              };
-            }
-
-            const schema3 = store.get(backupKeyFor("before-schema3")),
-              schema3Key = store.getKey(backupKeyFor("before-schema3"));
-
-            schema3.onsuccess = () => {
-              values.beforeSchema3.value = schema3.result as unknown;
-            };
-
-            schema3Key.onsuccess = () => {
-              values.beforeSchema3.exists = schema3Key.result !== undefined;
-            };
-
-            const main = store.get(boardKey);
-            const mainKey = store.getKey(boardKey);
-            const previous = store.get(backupKeyFor("before-import"));
-            const previousKey = store.getKey(backupKeyFor("before-import"));
-            const upgrade = store.get(backupKeyFor("before-schema2"));
-            const upgradeKey = store.getKey(backupKeyFor("before-schema2"));
-
-            upgrade.onsuccess = () => {
-              values.beforeSchema2.value = upgrade.result as unknown;
-            };
-
-            upgradeKey.onsuccess = () => {
-              values.beforeSchema2.exists = upgradeKey.result !== undefined;
-            };
-
-            main.onsuccess = () => {
-              values.main.value = main.result as unknown;
-            };
-
-            mainKey.onsuccess = () => {
-              values.main.exists = mainKey.result !== undefined;
-            };
-
-            previous.onsuccess = () => {
-              values.beforeImport.value = previous.result as unknown;
-            };
-
-            previousKey.onsuccess = () => {
-              values.beforeImport.exists = previousKey.result !== undefined;
-            };
-
-            result(values);
-          }),
-
-        write: (document: BoardDocument) => {
-          return transaction<StoredRecord | void>(
-            "readwrite",
-            (store, result) => {
-              preserveItemSchemas(store, document, result);
-              preserveSchema1(store, document);
-              preserveSchema3(store, document);
-
-              store.put(
-                DocumentSchema.itemDocument(document.schemaVersion)
-                  ? DocumentCodec.encodeDocument(document)
-                  : document,
-                boardKey,
-              );
-
-              result(undefined);
-            },
-          ).then((copy) => {
-            schema2Preserved = document.schemaVersion === 2;
-            schema3Preserved = document.schemaVersion === 3;
-
-            return copy;
-          });
-        },
-
-        replace: (previous, candidate) => replaceDocument(previous, candidate),
-        replaceStored: (candidate) =>
-          replaceDocument(undefined, candidate, true),
-
-        close: async () => {
-          closed = true;
-          await Promise.allSettled([...pending]);
-          db.close();
-        },
+        return copy;
       });
-    };
-  });
+    },
+
+    replace: (previous, candidate) => replaceDocument(previous, candidate),
+    replaceStored: (candidate) => replaceDocument(undefined, candidate, true),
+    close: connection.close,
+  };
 }
 
 export const DocumentRepositoryAdapter = {
