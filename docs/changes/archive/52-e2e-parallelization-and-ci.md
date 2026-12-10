@@ -7,7 +7,7 @@
 | Change | `52` |
 | Slug | `e2e-parallelization-and-ci` |
 | Title | E2E parallelization, fixture decomposition and CI parity |
-| Status | `active` |
+| Status | `archived` |
 | Branch | `feature/52-e2e-parallelization-and-ci` |
 
 ---
@@ -47,13 +47,13 @@ e2e/fixtures.ts
 
 ## Contracts
 
-See [SPEC.md](../SPEC.md) §7, [FRONTEND.md](../FRONTEND.md), and [STACK.md](../STACK.md).
+See [SPEC.md](../../SPEC.md) §7, [FRONTEND.md](../../FRONTEND.md), and [STACK.md](../../STACK.md).
 
 ---
 
 ## Gate Checks
 
-Standard [STACK.md](../STACK.md) Fast and Full Gates; confirm all 166 Chromium + WebKit tests pass cleanly under multi-worker execution and record before/after E2E wall time.
+Standard [STACK.md](../../STACK.md) Fast and Full Gates; confirm all 166 Chromium + WebKit tests pass cleanly under multi-worker execution and record before/after E2E wall time.
 
 ---
 
