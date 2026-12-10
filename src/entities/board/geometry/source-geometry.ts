@@ -12,8 +12,22 @@ const geometryCache = new WeakMap<
 
 const liveCache = new WeakMap<Stroke, LiveStrokeGeometry>();
 
-function geometryKey(stroke: Stroke) {
-  return JSON.stringify([stroke.width, stroke.stabilization, stroke.style]);
+function geometryKey(stroke: Stroke): string {
+  const s = stroke.stabilization;
+
+  const stab = !s
+    ? ""
+    : s.mode !== undefined
+      ? `m:${s.mode}:${s.captureZoom}`
+      : `s:${s.strength}:${s.captureZoom}`;
+
+  const st = stroke.style;
+
+  const style = !st
+    ? ""
+    : `${st.instrument}:${st.opacity}:${st.pressureStrength}`;
+
+  return `${stroke.width}|${stab}|${style}`;
 }
 
 // Active inputs append immutable samples. Replacing the array/profile or shrinking

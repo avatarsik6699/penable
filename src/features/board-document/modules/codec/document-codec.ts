@@ -15,6 +15,7 @@ function decodeDocument(
   value: unknown,
   limits = CodecConfig.DOCUMENT_LIMITS,
   geometryOnly = false,
+  skipByteCheck = false,
 ): BoardDocument {
   const root = CodecPrimitives.object(value, "document");
   const schemaVersion = CodecPrimitives.own(root, "schemaVersion");
@@ -165,8 +166,9 @@ function decodeDocument(
 
   if (
     !geometryOnly &&
-    new TextEncoder().encode(JSON.stringify(encodeDocument(result)))
-      .byteLength > limits.bytes
+    !skipByteCheck &&
+    CodecPrimitives.utf8ByteLength(JSON.stringify(encodeDocument(result))) >
+      limits.bytes
   )
     CodecPrimitives.invalid(Messages.create("documentSizeExceeds64Mib"));
 
@@ -175,8 +177,7 @@ function decodeDocument(
 
 function parseDocumentJSON(text: string): BoardDocument {
   if (
-    new TextEncoder().encode(text).byteLength >
-    DocumentCodec.DOCUMENT_LIMITS.bytes
+    CodecPrimitives.utf8ByteLength(text) > DocumentCodec.DOCUMENT_LIMITS.bytes
   )
     throw Messages.error(Messages.create("fileExceeds64Mib"));
 
@@ -187,14 +188,17 @@ function serializeDocument(document: BoardDocument): {
   json: string;
   warning: MessageTypes.Value;
 } {
-  const json = JSON.stringify(
-    encodeDocument(SnapshotOperations.cloneDocument(document)),
-  );
-
+  const wire = encodeDocument(SnapshotOperations.cloneDocument(document));
+  const json = JSON.stringify(wire);
   let warning: MessageTypes.Value = "";
 
   try {
-    parseDocumentJSON(json);
+    if (
+      CodecPrimitives.utf8ByteLength(json) > DocumentCodec.DOCUMENT_LIMITS.bytes
+    )
+      throw Messages.error(Messages.create("fileExceeds64Mib"));
+
+    decodeDocument(wire, DocumentCodec.DOCUMENT_LIMITS, false, true);
   } catch {
     warning = Messages.create("thisCopyContainsAllCompletedContentBut");
   }
@@ -246,6 +250,7 @@ export const DocumentCodec = {
   parseDocumentJSON,
   serializeDocument,
   documentStats,
+  utf8ByteLength: CodecPrimitives.utf8ByteLength,
   serializeRawBackup: BackupSerializer.serializeRawBackup,
 };
 

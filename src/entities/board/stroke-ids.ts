@@ -35,6 +35,16 @@ function createStrokeIdAllocator(strokes: readonly BoardItem[]): () => number {
 }
 
 function allocateStrokeId(strokes: readonly BoardItem[]): number {
+  let maximum = 0;
+
+  for (let i = 0; i < strokes.length; i++) {
+    const id = strokes[i]!.id;
+
+    if (id > maximum) maximum = id;
+  }
+
+  if (maximum < BoardLimits.MAX_STROKE_ID) return maximum + 1;
+
   return createStrokeIdAllocator(strokes)();
 }
 

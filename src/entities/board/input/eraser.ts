@@ -1,5 +1,7 @@
 import { type Stroke, type Position, type PointerInput } from "../board.types";
 import { StrokeHitTester } from "./hit-test";
+import { HitTestConfig } from "./hit-test.config";
+import { BoardSpatialIndex, type SpatialIndex } from "../regions";
 import { BoardCoordinates } from "../viewport";
 import { BoardInput } from "./input";
 import { type EraserOptions } from "./eraser.types";
@@ -9,6 +11,8 @@ export class EraserInput {
   private owner: number | null = null;
   private previous: Position | null = null;
   private tester: StrokeHitTester | null = null;
+  private grid: SpatialIndex | null = null;
+  private downZoom = 1;
 
   constructor(private readonly options: EraserOptions) {}
 
@@ -38,7 +42,9 @@ export class EraserInput {
       return false;
 
     this.owner = event.pointerId;
-    this.tester = new StrokeHitTester(this.options.viewport().zoom);
+    this.downZoom = this.options.viewport().zoom;
+    this.tester = new StrokeHitTester(this.downZoom);
+    this.grid = BoardSpatialIndex.create(this.options.scene.strokes);
     this.append(event);
 
     return true;
@@ -96,6 +102,7 @@ export class EraserInput {
     this.owner = null;
     this.previous = null;
     this.tester = null;
+    this.grid = null;
     this.preview.clear();
   }
 
@@ -123,7 +130,20 @@ export class EraserInput {
 
       const previous = this.previous ?? point;
 
-      for (const stroke of this.options.scene.strokes) {
+      const pad =
+        HitTestConfig.ERASER_RADIUS / Math.min(this.downZoom, viewport.zoom) +
+        1;
+
+      const candidates = this.grid
+        ? this.grid.query({
+            left: Math.min(previous.x, point.x) - pad,
+            right: Math.max(previous.x, point.x) + pad,
+            top: Math.min(previous.y, point.y) - pad,
+            bottom: Math.max(previous.y, point.y) + pad,
+          })
+        : this.options.scene.strokes;
+
+      for (const stroke of candidates) {
         if (stroke.kind !== undefined && stroke.kind !== "ink") continue;
 
         if (

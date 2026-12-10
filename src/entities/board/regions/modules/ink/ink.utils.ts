@@ -6,8 +6,23 @@ import {
 import { type InkBounds, type InkSegment } from "../../regions.types";
 import { RegionMask } from "../mask";
 
-const profileKey = (stroke: Stroke) =>
-  JSON.stringify([stroke.width, stroke.stabilization, stroke.style]);
+function profileKey(stroke: Stroke): string {
+  const s = stroke.stabilization;
+
+  const stab = !s
+    ? ""
+    : s.mode !== undefined
+      ? `m:${s.mode}:${s.captureZoom}`
+      : `s:${s.strength}:${s.captureZoom}`;
+
+  const st = stroke.style;
+
+  const style = !st
+    ? ""
+    : `${st.instrument}:${st.opacity}:${st.pressureStrength}`;
+
+  return `${stroke.width}|${stab}|${style}`;
+}
 
 function overlaps(a: InkBounds, b: InkBounds): boolean {
   return (

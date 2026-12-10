@@ -6,7 +6,11 @@ import type {
   FrameScheduler,
   ImageResolver,
 } from "./renderer.types";
-import { BoardRegions } from "~/entities/board";
+import {
+  BoardRegions,
+  BoardSpatialIndex,
+  type SpatialIndex,
+} from "~/entities/board";
 import type { SelectionPreview } from "~/entities/board";
 import type { Scene, BoardItem, Viewport } from "~/entities/board";
 
@@ -33,8 +37,10 @@ export class CanvasRenderer {
   private templatePreview: BoardItem | null = null;
   private selectionPreview: SelectionPreview | null = null;
   private canonicalGroups: BoardItem[] | null = null;
+  private canonicalIndex: SpatialIndex | null = null;
   private stationarySource: readonly BoardItem[] | null = null;
   private stationaryGroups: BoardItem[] = [];
+  private stationaryIndex: SpatialIndex | null = null;
   private selectedSource: readonly BoardItem[] | null = null;
   private selectedGroups: BoardItem[] = [];
   private readonly painter: LayerPainter;
@@ -124,7 +130,19 @@ export class CanvasRenderer {
 
   commit(stroke: BoardItem) {
     // Every finished stroke survives even if several contacts happen before the next RAF.
-    this.canonicalGroups = null;
+    if (
+      this.canonicalGroups &&
+      !this.preview.size &&
+      !stroke.clip &&
+      !stroke.source
+    ) {
+      this.canonicalGroups = [...this.canonicalGroups, stroke];
+      this.canonicalIndex = null;
+    } else {
+      this.canonicalGroups = null;
+      this.canonicalIndex = null;
+    }
+
     this.commits.push(stroke);
     this.liveDirty = true;
     this.schedule();
@@ -155,6 +173,7 @@ export class CanvasRenderer {
     if (!preview) {
       this.stationarySource = null;
       this.stationaryGroups = [];
+      this.stationaryIndex = null;
       this.selectedSource = null;
       this.selectedGroups = [];
     }
@@ -176,7 +195,9 @@ export class CanvasRenderer {
 
   sceneChanged() {
     this.canonicalGroups = null;
+    this.canonicalIndex = null;
     this.stationarySource = null;
+    this.stationaryIndex = null;
     this.commits = [];
     this.fullDirty = true;
     this.liveDirty = true;
@@ -269,6 +290,7 @@ export class CanvasRenderer {
       this.painter.clear(this.completed);
 
       let completed: readonly BoardItem[];
+      let index: SpatialIndex | null = null;
 
       if (ordered) completed = [];
       else if (moving) {
@@ -278,18 +300,44 @@ export class CanvasRenderer {
           this.stationaryGroups = BoardRegions.groupedStrokes(
             selection.stationary.filter((stroke) => !this.preview.has(stroke)),
           );
+
+          this.stationaryIndex = BoardSpatialIndex.create(
+            this.stationaryGroups,
+          );
         }
 
         completed = this.stationaryGroups;
+        index = this.stationaryIndex;
       } else {
-        this.canonicalGroups ??= BoardRegions.groupedStrokes(
-          this.scene.strokes.filter((stroke) => !this.preview.has(stroke)),
-        );
+        if (!this.canonicalGroups) {
+          this.canonicalGroups = BoardRegions.groupedStrokes(
+            this.scene.strokes.filter((stroke) => !this.preview.has(stroke)),
+          );
+
+          this.canonicalIndex = null;
+        }
+
+        if (
+          !this.canonicalIndex &&
+          this.canonicalGroups.length >= BoardSpatialIndex.MIN_INDEX_ITEMS
+        )
+          this.canonicalIndex = BoardSpatialIndex.create(this.canonicalGroups);
 
         completed = this.canonicalGroups;
+        index = this.canonicalIndex;
       }
 
-      for (const stroke of completed) {
+      const visible =
+        index && this.width > 0 && this.height > 0
+          ? index.query({
+              left: (-1 - this.viewport.x) / this.viewport.zoom,
+              right: (this.width + 1 - this.viewport.x) / this.viewport.zoom,
+              top: (-1 - this.viewport.y) / this.viewport.zoom,
+              bottom: (this.height + 1 - this.viewport.y) / this.viewport.zoom,
+            })
+          : completed;
+
+      for (const stroke of visible) {
         this.painter.drawStroke(this.completed.context, stroke);
       }
 

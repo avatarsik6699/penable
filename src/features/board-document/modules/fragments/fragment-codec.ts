@@ -3,10 +3,7 @@ import type { SelectionClipboard } from "~/entities/board";
 import { DocumentCodec, DocumentSchema, MaskDecoder } from "../codec";
 
 function parse(text: string): SelectionClipboard {
-  if (
-    new TextEncoder().encode(text).byteLength >
-    DocumentCodec.DOCUMENT_LIMITS.bytes
-  )
+  if (DocumentCodec.utf8ByteLength(text) > DocumentCodec.DOCUMENT_LIMITS.bytes)
     throw Messages.error(Messages.create("fragmentExceeds64Mib"));
 
   const value: unknown = JSON.parse(text);
@@ -43,14 +40,32 @@ function serialize(fragment: SelectionClipboard): string {
     strokes: fragment.strokes,
   });
 
+  const region = fragment.region ?? [];
+
   const text = JSON.stringify({
     format: "penable-fragment",
     schemaVersion: 1,
     document,
-    region: fragment.region ?? [],
+    region,
   });
 
-  parse(text);
+  if (DocumentCodec.utf8ByteLength(text) > DocumentCodec.DOCUMENT_LIMITS.bytes)
+    throw Messages.error(Messages.create("fragmentExceeds64Mib"));
+
+  const decoded = DocumentCodec.decodeDocument(
+    document,
+    undefined,
+    false,
+    true,
+  );
+
+  if (
+    !DocumentSchema.itemDocument(decoded.schemaVersion) ||
+    !decoded.strokes.length
+  )
+    throw Messages.error(Messages.create("thePenableFragmentIsEmptyOrCorrupt"));
+
+  MaskDecoder.decodeMask(region);
 
   return text;
 }

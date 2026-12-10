@@ -9,7 +9,13 @@ export { StrokeHistory } from "./history";
 export { StrokeHitTester, BoardHitTest } from "./input";
 export { PenInput, BoardInput } from "./input";
 export { LiveStrokeGeometry } from "./geometry";
-export { BoardRegions, BoardMasks, BoardBounds } from "./regions";
+export {
+  BoardRegions,
+  BoardMasks,
+  BoardBounds,
+  BoardSpatialIndex,
+  SpatialIndex,
+} from "./regions";
 export type { InkBounds, SelectedPart } from "./regions";
 export { BoardLimits } from "./scene-limits";
 export { BoardSelection, BoardSelectionHelpers } from "./selection";

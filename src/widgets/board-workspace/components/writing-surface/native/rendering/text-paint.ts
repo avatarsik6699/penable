@@ -4,6 +4,7 @@ import { Theme, type ThemeTypes } from "~/shared/lib/theme";
 import type { RenderingContext } from "./rendering-context.types";
 
 const font = `${BoardText.fontSize}px "Segoe UI", system-ui, sans-serif`;
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 function display(text: string) {
   return text.replace(/\n$/, "").replace(/\t/g, "    ");
@@ -22,7 +23,6 @@ function layout(
   if (!text.trim()) throw Messages.error(Messages.create("boardTextEmpty"));
 
   const lines: number[] = [];
-  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
   let offset = 0;
 
   const append = (position: number) => {
@@ -44,23 +44,39 @@ function layout(
       let start = 0;
 
       while (start < parts.length) {
-        let next = start + 1;
-        let preferred = next;
+        const startOffset = parts[start]!.index;
 
-        while (next < parts.length) {
-          const end = parts[next + 1]?.index ?? paragraph.length;
-          const candidate = paragraph.slice(parts[start]!.index, end);
+        const fits = (count: number) => {
+          const end = parts[start + count]?.index ?? paragraph.length;
 
-          if (context.measureText(display(candidate)).width > width) break;
+          return (
+            context.measureText(display(paragraph.slice(startOffset, end)))
+              .width <= width
+          );
+        };
 
-          if (/\s/u.test(parts[next]!.segment)) preferred = next + 1;
+        const remaining = parts.length - start;
 
-          next++;
+        if (remaining <= 1 || fits(remaining)) break;
+
+        let low = 1,
+          high = remaining;
+
+        while (low + 1 < high) {
+          const mid = (low + high) >> 1;
+
+          if (fits(mid)) low = mid;
+          else high = mid;
         }
 
-        if (next === parts.length) break;
+        let next = start + low;
 
-        if (preferred > start + 1) next = preferred;
+        for (let i = next - 1; i > start; i--) {
+          if (/\s/u.test(parts[i]!.segment)) {
+            next = i + 1;
+            break;
+          }
+        }
 
         append(offset + parts[next]!.index);
         start = next;

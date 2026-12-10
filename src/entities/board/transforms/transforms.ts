@@ -140,18 +140,20 @@ function bounds(
   },
   m: AffineMatrix,
 ) {
-  const corners = [
-    point(m, { x: value.left, y: value.top }),
-    point(m, { x: value.right, y: value.top }),
-    point(m, { x: value.right, y: value.bottom }),
-    point(m, { x: value.left, y: value.bottom }),
-  ];
+  const x1 = m[0] * value.left + m[2] * value.top + m[4];
+  const y1 = m[1] * value.left + m[3] * value.top + m[5];
+  const x2 = m[0] * value.right + m[2] * value.top + m[4];
+  const y2 = m[1] * value.right + m[3] * value.top + m[5];
+  const x3 = m[0] * value.right + m[2] * value.bottom + m[4];
+  const y3 = m[1] * value.right + m[3] * value.bottom + m[5];
+  const x4 = m[0] * value.left + m[2] * value.bottom + m[4];
+  const y4 = m[1] * value.left + m[3] * value.bottom + m[5];
 
   return {
-    left: Math.min(...corners.map((p) => p.x)),
-    right: Math.max(...corners.map((p) => p.x)),
-    top: Math.min(...corners.map((p) => p.y)),
-    bottom: Math.max(...corners.map((p) => p.y)),
+    left: Math.min(x1, x2, x3, x4),
+    right: Math.max(x1, x2, x3, x4),
+    top: Math.min(y1, y2, y3, y4),
+    bottom: Math.max(y1, y2, y3, y4),
   };
 }
 

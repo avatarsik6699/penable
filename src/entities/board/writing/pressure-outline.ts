@@ -152,12 +152,26 @@ export class LivePressureOutline {
   }
 }
 
+function pressureKey(stroke: Stroke): string {
+  const s = stroke.stabilization;
+
+  const stab = !s
+    ? ""
+    : s.mode !== undefined
+      ? `m:${s.mode}:${s.captureZoom}`
+      : `s:${s.strength}:${s.captureZoom}`;
+
+  const st = stroke.style;
+
+  const style = !st
+    ? ""
+    : `${st.instrument}:${st.opacity}:${st.pressureStrength}`;
+
+  return `${stroke.width}|${stab}|${style}`;
+}
+
 function outline(stroke: Stroke, active = false): PressureOutline {
-  const key = JSON.stringify([
-    stroke.width,
-    stroke.style,
-    stroke.stabilization,
-  ]);
+  const key = pressureKey(stroke);
 
   const known = completed.get(stroke) ?? shared.get(stroke.points)?.get(key);
 

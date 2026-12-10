@@ -103,19 +103,31 @@ async function finish(id: number) {
     const items = capturedItems();
     const captured = { ...job.root, strokes: items };
 
+    const geometryOnly = job.kind === "select" || job.kind === "overview";
+
+    const decodeCaptured = () => {
+      const wire = DocumentCodec.encodeDocument(captured, geometryOnly);
+
+      if (
+        !geometryOnly &&
+        DocumentCodec.utf8ByteLength(JSON.stringify(wire)) >
+          DocumentCodec.DOCUMENT_LIMITS.bytes
+      )
+        throw Messages.error(
+          Messages.create("invalidDataValue", {
+            p0: Messages.create("documentSizeExceeds64Mib"),
+          }),
+        );
+
+      return DocumentCodec.decodeDocument(wire, undefined, geometryOnly, true);
+    };
+
     const document =
       job.kind === "export" ||
       job.kind === "raw-export" ||
       (job.kind === "replace" && job.trustedReplacement)
         ? captured
-        : DocumentCodec.decodeDocument(
-            DocumentCodec.encodeDocument(
-              { ...job.root, strokes: items },
-              job.kind === "select" || job.kind === "overview",
-            ),
-            undefined,
-            job.kind === "select" || job.kind === "overview",
-          );
+        : decodeCaptured();
 
     let selection: SelectionResult | undefined;
 

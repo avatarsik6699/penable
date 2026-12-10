@@ -34,8 +34,10 @@ function decode(
 
   const assets = new Map<string, ImageAsset>();
 
-  for (const value of rawAssets) {
-    const raw = CodecPrimitives.object(value, "asset");
+  for (let index = 0; index < rawAssets.length; index++) {
+    if (!Object.hasOwn(rawAssets, index)) CodecPrimitives.invalid("assets");
+
+    const raw = CodecPrimitives.object(rawAssets[index], "asset");
 
     const asset = {
       id: raw.id,
@@ -63,9 +65,15 @@ function decode(
     assets.set(asset.id, Object.freeze(asset));
   }
 
-  const ink = rawItems.filter(
-    (value) => CodecPrimitives.object(value, "item").kind === "ink",
-  );
+  const ink: unknown[] = [];
+
+  for (let index = 0; index < rawItems.length; index++) {
+    if (!Object.hasOwn(rawItems, index)) CodecPrimitives.invalid("items");
+
+    const raw = CodecPrimitives.object(rawItems[index], "item");
+
+    if (raw.kind === "ink") ink.push(raw);
+  }
 
   const decodedInk = StrokeDecoder.decodeStrokes(
     ink,
@@ -302,14 +310,20 @@ function encode(items: readonly BoardItem[], geometryOnly = false) {
           ...(item.clip ? { clip: item.clip } : {}),
         };
 
-      const {
-        translation: _translation,
-        matrix: _matrix,
-        kind: _kind,
-        ...ink
-      } = item;
-
-      return { ...ink, kind: "ink", matrix };
+      return {
+        kind: "ink",
+        id: item.id,
+        color: item.color,
+        width: item.width,
+        points: item.points,
+        matrix,
+        ...(item.style !== undefined ? { style: item.style } : {}),
+        ...(item.stabilization !== undefined
+          ? { stabilization: item.stabilization }
+          : {}),
+        ...(item.source !== undefined ? { source: item.source } : {}),
+        ...(item.clip !== undefined ? { clip: item.clip } : {}),
+      };
     }),
     assets,
   };

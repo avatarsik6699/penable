@@ -89,14 +89,23 @@ function mask(item: TextItem): ClipMask {
 }
 
 function contains(item: TextItem, point: Position): boolean {
+  const local = localBounds(item);
+  const world = BoardTransforms.bounds(local, item.matrix);
+
+  if (
+    point.x < world.left ||
+    point.x > world.right ||
+    point.y < world.top ||
+    point.y > world.bottom
+  )
+    return false;
+
   const { x, y } = BoardTransforms.point(
     BoardTransforms.inverse(item.matrix),
     point,
   );
 
-  const { right, bottom } = localBounds(item);
-
-  return x >= 0 && x <= right && y >= 0 && y <= bottom;
+  return x >= 0 && x <= local.right && y >= 0 && y <= local.bottom;
 }
 
 function atPoint(

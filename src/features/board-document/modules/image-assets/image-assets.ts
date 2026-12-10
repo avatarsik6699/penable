@@ -13,6 +13,11 @@ const LIMITS = {
 const ALPHABET =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+const BASE64_DECODE = new Int8Array(128).fill(-1);
+
+for (let i = 0; i < ALPHABET.length; i++)
+  BASE64_DECODE[ALPHABET.charCodeAt(i)] = i;
+
 function fail(message = Messages.create("invalidPngJpegImage")): never {
   throw Messages.error(message);
 }
@@ -27,48 +32,64 @@ function decodeBase64(text: string): Uint8Array {
     fail(Messages.create("invalidOrOversizedImageData"));
 
   const padding = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
-
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-
-    const valid =
-      (code >= 65 && code <= 90) ||
-      (code >= 97 && code <= 122) ||
-      (code >= 48 && code <= 57) ||
-      code === 43 ||
-      code === 47;
-
-    if (!valid && !(code === 61 && i >= text.length - padding))
-      fail(Messages.create("invalidImageBase64Data"));
-  }
-
   const length = (text.length / 4) * 3 - padding;
 
-  if (length > LIMITS.bytes) fail(Messages.create("imageExceeds8Mib"));
+  if (length > LIMITS.bytes) {
+    const end = text.length - padding;
+
+    for (let i = 0; i < end; i++) {
+      const code = text.charCodeAt(i);
+
+      if (code >= 128 || BASE64_DECODE[code]! < 0)
+        fail(Messages.create("invalidImageBase64Data"));
+    }
+
+    fail(Messages.create("imageExceeds8Mib"));
+  }
 
   const result = new Uint8Array(length);
+  const fullEnd = padding ? text.length - 4 : text.length;
   let index = 0;
 
-  for (let i = 0; i < text.length; i += 4) {
-    const a = ALPHABET.indexOf(text[i]!),
-      b = ALPHABET.indexOf(text[i + 1]!),
-      c = ALPHABET.indexOf(text[i + 2]!),
-      d = ALPHABET.indexOf(text[i + 3]!);
+  for (let i = 0; i < fullEnd; i += 4) {
+    const c0 = text.charCodeAt(i),
+      c1 = text.charCodeAt(i + 1),
+      c2 = text.charCodeAt(i + 2),
+      c3 = text.charCodeAt(i + 3);
 
-    if (
-      i + 4 === text.length &&
-      ((padding === 2 && b % 16 !== 0) || (padding === 1 && c % 4 !== 0))
-    )
+    const a = c0 < 128 ? BASE64_DECODE[c0]! : -1,
+      b = c1 < 128 ? BASE64_DECODE[c1]! : -1,
+      c = c2 < 128 ? BASE64_DECODE[c2]! : -1,
+      d = c3 < 128 ? BASE64_DECODE[c3]! : -1;
+
+    if ((a | b | c | d) < 0) fail(Messages.create("invalidImageBase64Data"));
+
+    const value = (a << 18) | (b << 12) | (c << 6) | d;
+
+    result[index++] = value >> 16;
+    result[index++] = value >> 8;
+    result[index++] = value;
+  }
+
+  if (padding) {
+    const c0 = text.charCodeAt(fullEnd),
+      c1 = text.charCodeAt(fullEnd + 1),
+      c2 = text.charCodeAt(fullEnd + 2);
+
+    const a = c0 < 128 ? BASE64_DECODE[c0]! : -1,
+      b = c1 < 128 ? BASE64_DECODE[c1]! : -1,
+      c = padding === 1 ? (c2 < 128 ? BASE64_DECODE[c2]! : -1) : 0;
+
+    if ((a | b | c) < 0) fail(Messages.create("invalidImageBase64Data"));
+
+    if ((padding === 2 && (b & 15) !== 0) || (padding === 1 && (c & 3) !== 0))
       fail();
 
-    const value =
-      (a << 18) | (b << 12) | ((c < 0 ? 0 : c) << 6) | (d < 0 ? 0 : d);
+    const value = (a << 18) | (b << 12) | (c << 6);
 
-    if (index < length) result[index++] = value >> 16;
+    result[index++] = value >> 16;
 
-    if (index < length) result[index++] = value >> 8;
-
-    if (index < length) result[index++] = value;
+    if (padding === 1) result[index++] = value >> 8;
   }
 
   return result;
